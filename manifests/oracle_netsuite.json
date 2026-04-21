@@ -1,0 +1,49 @@
+{
+  "connector_id": "oracle_netsuite",
+  "category": "erp",
+  "runtime": "python",
+  "entrypoint": "connectors.erp.oracle_netsuite.connector:OracleNetsuiteConnector",
+  "status": "implemented-locally-hardened",
+  "priority": 3,
+  "auth_type": "oauth2",
+  "recommended_library": "requests + oauthlib",
+  "license_status": "approved",
+  "compatibility_status": "local-ready",
+  "network_requirements": [
+    "https://<account>.suitetalk.api.netsuite.com"
+  ],
+  "sdk_requirements": [],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "rest_record_api",
+    "suiteql",
+    "metadata_catalog_discovery",
+    "oauth2_client_credentials",
+    "access_token_reuse",
+    "token_based_auth",
+    "oauth1_hmac_sha256_signing",
+    "profiles",
+    "pagination_links_next",
+    "dry_run_request_preview",
+    "retry_on_transient_errors",
+    "structured_http_error_mapping",
+    "env_var_secret_resolution"
+  ],
+  "domains": [
+    "raw",
+    "production",
+    "maintenance",
+    "quality",
+    "energy",
+    "commercial"
+  ],
+  "notes": [
+    "Primary transport is SuiteTalk REST Web Services over HTTPS, with SuiteQL supported through /services/rest/query/v1/suiteql.",
+    "OAuth 2.0 is the preferred auth path; OAuth 1.0 TBA remains supported for existing integrations that still depend on token-based auth.",
+    "Local implementation covers connect/test/read/discover, query profiles, pagination, secret redaction, retries and metadata-driven discovery at a serious level.",
+    "The remaining expected gap is validation against a real tenant with real credentials, scopes, permissions, enabled services and customer-specific record customizations."
+  ]
+}

@@ -1,0 +1,14 @@
+pymodbus
+asyncua
+bacpypes3
+paho-mqtt
+python-snap7
+pycomm3==1.2.16
+pyads
+c104
+python-can
+canopen
+fins
+pymcprotocol
+pyiec61850
+dlms-cosem

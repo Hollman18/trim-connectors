@@ -1,0 +1,52 @@
+{
+  "connector_id": "siemens_opcenter",
+  "category": "mes",
+  "runtime": "python",
+  "entrypoint": "connectors.mes.siemens_opcenter.connector:SiemensOpcenterConnector",
+  "status": "implemented-locally-hardened",
+  "priority": 3,
+  "auth_type": "credentials",
+  "recommended_library": "requests",
+  "license_status": "approved",
+  "compatibility_status": "local-ready",
+  "network_requirements": [
+    "HTTPS/HTTP reachability to a Siemens Opcenter northbound OData/REST endpoint",
+    "Access to the configured OData base path and service root (for example /api/odata/Execution)",
+    "Permissions to read the target service document, $metadata and entity sets exposed by the tenant/environment"
+  ],
+  "sdk_requirements": [],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "odata_service_document",
+    "odata_metadata_read",
+    "entity_set_reads",
+    "generic_http_request",
+    "basic_auth",
+    "bearer_token",
+    "api_key_header",
+    "session_cookie_auth",
+    "profiles",
+    "odata_nextlink_pagination",
+    "skip_top_pagination",
+    "dry_run_request_preview",
+    "retry_on_transient_errors",
+    "structured_http_error_mapping",
+    "env_var_secret_resolution",
+    "tls_verification_controls",
+    "metadata_preview_discovery"
+  ],
+  "domains": [
+    "raw",
+    "production",
+    "quality",
+    "maintenance"
+  ],
+  "notes": [
+    "This connector is intentionally scoped to Siemens Opcenter environments that expose a northbound OData/REST surface over HTTP(S), modeled here as an Opcenter Execution-like API family.",
+    "It does not claim coverage for every Opcenter product line. SOAP/WCF, thick-client APIs, APS schedulers, RD&L, Intelligence and product-specific proprietary surfaces remain out of scope unless they are exposed through the configured HTTP/OData layer.",
+    "Local implementation covers configuration, auth shaping, request building, OData pagination, discovery, retries, logging and tests. Remaining uncertainty is limited to real endpoint paths, entities, credentials, permissions and live Opcenter deployment specifics."
+  ]
+}

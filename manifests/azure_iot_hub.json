@@ -1,0 +1,47 @@
+{
+  "connector_id": "azure_iot_hub",
+  "category": "iot",
+  "runtime": "python",
+  "entrypoint": "connectors.iot.azure_iot_hub.connector:AzureIotHubConnector",
+  "status": "implemented-locally-hardened",
+  "priority": 2,
+  "auth_type": "credentials",
+  "recommended_library": "requests",
+  "license_status": "approved",
+  "compatibility_status": "local_validated_remote_pending",
+  "network_requirements": [
+    "HTTPS/443 access to <hub>.azure-devices.net",
+    "Valid service-side SAS policy credentials or pre-generated SAS token"
+  ],
+  "sdk_requirements": [],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "service_facing_rest_api",
+    "identity_registry_reads",
+    "device_twin_reads",
+    "sql_like_twin_queries",
+    "service_statistics",
+    "connection_string_auth",
+    "shared_access_key_auth",
+    "sas_token_auth",
+    "continuation_token_pagination",
+    "profiles",
+    "dry_run",
+    "structured_http_error_mapping",
+    "retry_on_transient_errors",
+    "sanitized_logging"
+  ],
+  "domains": [
+    "raw",
+    "maintenance",
+    "production"
+  ],
+  "notes": [
+    "The connector intentionally targets the Azure IoT Hub service-facing REST API rather than device-side MQTT/AMQP flows, because registry, twin and query operations are the most defensible and locally testable surface for this repo.",
+    "Implemented operations are read-only and cover service statistics, device identity reads, device twin reads, devices list and SQL-like twin query execution with continuation handling.",
+    "The remaining uncertainty is limited to real Azure environment concerns: actual hub existence, SAS policies, permissions, registered devices, twins, tags and tenant-specific payload shapes."
+  ]
+}

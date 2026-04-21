@@ -1,0 +1,38 @@
+{
+  "connector_id": "aws_iot_core",
+  "category": "iot",
+  "runtime": "python",
+  "entrypoint": "connectors.iot.aws_iot_core.connector:AwsIotCoreConnector",
+  "status": "implemented-v2-hardened",
+  "priority": 3,
+  "auth_type": "credentials",
+  "recommended_library": "boto3 + botocore",
+  "license_status": "approved",
+  "compatibility_status": "probable",
+  "network_requirements": [
+    "AWS IoT Core control plane over HTTPS/443",
+    "AWS IoT Device Shadow data plane over HTTPS/443"
+  ],
+  "sdk_requirements": [
+    "boto3",
+    "botocore"
+  ],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover"
+  ],
+  "domains": [
+    "raw",
+    "iot",
+    "integrations",
+    "events"
+  ],
+  "notes": [
+    "Scope implemented locally: AWS IoT registry metadata and Device Shadow reads via iot + iot-data APIs.",
+    "This connector is intentionally northbound and inventory/shadow-oriented, not a generic MQTT device-session client.",
+    "Not covered yet: MQTT publish/subscribe sessions, Jobs, Rules Engine, Fleet Indexing queries, provisioning workflows, certificates/policies creation.",
+    "Real validation still depends on AWS account credentials, IoT endpoint permissions, Thing/ThingGroup topology and real shadow payloads."
+  ]
+}

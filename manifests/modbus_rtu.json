@@ -1,0 +1,47 @@
+{
+  "connector_id": "modbus_rtu",
+  "category": "ot",
+  "runtime": "python",
+  "entrypoint": "connectors.ot.modbus_rtu.connector:ModbusRTUConnector",
+  "status": "implemented-v2-hardened",
+  "priority": 1,
+  "auth_type": "linked",
+  "recommended_library": "pymodbus",
+  "license_status": "approved",
+  "compatibility_status": "local-ready",
+  "network_requirements": [
+    "Local serial device or serial-over-IP endpoint exposed through a runtime-supported serial URL",
+    "Physical RS-485 wiring or an equivalent serial gateway when validating against real devices"
+  ],
+  "sdk_requirements": [
+    "pymodbus",
+    "serial/RS-485 adapter or serial gateway when used against real devices"
+  ],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "typed_decode",
+    "points",
+    "profiles",
+    "bitmask_flags",
+    "serial_rtu",
+    "dry_run",
+    "retry_on_transient_errors"
+  ],
+  "domains": [
+    "raw",
+    "production",
+    "energy",
+    "quality",
+    "maintenance"
+  ],
+  "notes": [
+    "Primary integration path is direct Modbus RTU over a local serial endpoint such as USB-RS485 or onboard serial.",
+    "The connector intentionally uses pymodbus to stay aligned with the implemented modbus_tcp connector and keep decode/query semantics consistent.",
+    "Supports holding/input/coils/discrete reads, typed decoding, points, profiles, retries and numeric flag extraction.",
+    "A serial-over-IP endpoint may be usable when exposed as a serial URL by the runtime stack, but the connector is primarily designed around true RTU serial access.",
+    "Real validation still depends on a real serial port or gateway, correct line settings, real slave IDs and a real register map."
+  ]
+}

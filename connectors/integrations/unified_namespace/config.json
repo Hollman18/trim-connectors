@@ -1,0 +1,42 @@
+{
+  "connector_id": "unified_namespace",
+  "auth_type": "credentials",
+  "timeout_seconds": 10,
+  "required_fields": [
+    "host"
+  ],
+  "recommended_fields": [
+    "port",
+    "client_id",
+    "username",
+    "password",
+    "protocol",
+    "transport",
+    "clean_session",
+    "tls",
+    "ca_certs",
+    "certfile",
+    "keyfile",
+    "cert_reqs",
+    "tls_version",
+    "tls_insecure",
+    "websocket_path",
+    "read_timeout_seconds",
+    "connect_timeout_seconds",
+    "keepalive_seconds",
+    "max_retries",
+    "reconnect_min_delay_seconds",
+    "reconnect_max_delay_seconds",
+    "max_inflight_messages",
+    "max_queued_messages",
+    "namespace_mode",
+    "namespace_roots",
+    "taxonomy_levels",
+    "default_selectors",
+    "default_qos",
+    "discovery_topics",
+    "discovery_timeout_seconds",
+    "max_discovered_topics",
+    "allow_sys_topics"
+  ]
+}

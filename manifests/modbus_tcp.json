@@ -1,0 +1,44 @@
+{
+  "connector_id": "modbus_tcp",
+  "category": "ot",
+  "runtime": "python",
+  "entrypoint": "connectors.ot.modbus_tcp.connector:ModbusTCPConnector",
+  "status": "implemented-v2-hardened",
+  "priority": 1,
+  "auth_type": "ip_port",
+  "recommended_library": "pymodbus",
+  "license_status": "approved",
+  "compatibility_status": "high",
+  "network_requirements": [
+    "tcp/502"
+  ],
+  "sdk_requirements": [],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "typed_decode",
+    "points",
+    "profiles",
+    "bitmask_flags"
+  ],
+  "domains": [
+    "raw",
+    "production",
+    "energy",
+    "quality",
+    "maintenance"
+  ],
+  "notes": [
+    "Strong local OT connector with guarded Modbus TCP reads",
+    "Requires device register map",
+    "Supports holding/input/coils/discrete reads",
+    "Supports zero-based and one-based address input via address_base",
+    "Supports typed decoding with scale/offset and engineering metadata",
+    "Supports uint64/int64/float64 and fixed-length string decoding",
+    "Supports point lists and named profiles for repeatable plant reads",
+    "Supports numeric bitmask and named flag extraction for status words",
+    "Still lacks in-repo live evidence against simulator or plant device"
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "connector_id": "mqtt",
+  "category": "ot",
+  "runtime": "python",
+  "entrypoint": "connectors.ot.mqtt.connector:MQTTConnector",
+  "status": "implemented-v2-hardened",
+  "priority": 1,
+  "auth_type": "credentials",
+  "recommended_library": "paho-mqtt",
+  "license_status": "approved",
+  "compatibility_status": "high",
+  "network_requirements": [
+    "tcp/1883",
+    "tcp/8883",
+    "tcp/443 (mqtt over websockets if broker exposes WSS)"
+  ],
+  "sdk_requirements": [],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "bounded_subscribe_collect_unsubscribe",
+    "payload_normalization",
+    "json_text_binary_modes",
+    "topic_regex_filter",
+    "payload_filtering",
+    "tls_transport",
+    "credential_auth",
+    "websocket_path",
+    "retry_backoff",
+    "dry_run"
+  ],
+  "domains": [
+    "raw",
+    "production",
+    "energy"
+  ],
+  "notes": [
+    "Bounded subscribe/collect/unsubscribe read model",
+    "Auto payload normalization for JSON/text/binary with explicit mode control",
+    "Optional post-subscription filters supported for topic regex and JSON/text payload matching",
+    "TLS, credential auth, websocket path and reconnect guardrails supported",
+    "Read model is one-shot and not a replacement for a long-running MQTT consumer",
+    "Paho session persistence remains in-memory only across process lifetime"
+  ]
+}

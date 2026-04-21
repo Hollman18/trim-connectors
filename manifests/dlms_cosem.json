@@ -1,0 +1,53 @@
+{
+  "connector_id": "dlms_cosem",
+  "category": "ot",
+  "runtime": "python",
+  "entrypoint": "connectors.ot.dlms_cosem.connector:DLMSCosemConnector",
+  "status": "implemented-v2-hardened",
+  "priority": 2,
+  "auth_type": "credentials",
+  "recommended_library": "dlms-cosem",
+  "license_status": "approved-with-caveat",
+  "compatibility_status": "medium-high",
+  "network_requirements": [
+    "tcp/4059 typical for DLMS wrapper or gateway socket",
+    "serial port for HDLC optical head / RS-485 when transport=serial"
+  ],
+  "sdk_requirements": [
+    "dlms-cosem",
+    "pyserial for serial transport"
+  ],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "dry_run",
+    "profiles",
+    "tcp_wrapper",
+    "serial_hdlc",
+    "hdlc_over_tcp_gateway",
+    "obis_object_reads",
+    "association_view_hinting",
+    "lls_auth",
+    "hls_gmac_auth",
+    "hls_common_auth",
+    "structured_config_validation",
+    "retry_backoff",
+    "reconnect_on_transient_failure"
+  ],
+  "domains": [
+    "raw",
+    "energy",
+    "production",
+    "maintenance",
+    "quality"
+  ],
+  "notes": [
+    "Realistic local implementation for known DLMS/COSEM object reads using a Python-native client library approach that fits the repo architecture.",
+    "Supports transport-aware config for TCP wrapper, serial HDLC and gateway socket scenarios, plus multiple authentication modes including LLS and HLS variants.",
+    "Discovery is honest: association view hints and profile visibility, not magic OBIS inference.",
+    "Field validation still depends on a real meter/gateway, credentials/keys, approved OBIS map and access-right behavior of the target utility/device.",
+    "Compliance caveat: deployment posture remains sensitive to transport/security profiles, gateway choices and meter-specific DLMS behavior, so keep approved-with-caveat until family install/runtime guidance is stronger."
+  ]
+}

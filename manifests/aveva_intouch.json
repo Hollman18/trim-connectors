@@ -1,0 +1,52 @@
+{
+  "connector_id": "aveva_intouch",
+  "category": "scada",
+  "runtime": "python",
+  "entrypoint": "connectors.scada.aveva_intouch.connector:AvevaIntouchConnector",
+  "status": "implemented-locally",
+  "priority": 3,
+  "auth_type": "credentials",
+  "recommended_library": "asyncua",
+  "license_status": "approved",
+  "compatibility_status": "local_validated_remote_pending",
+  "network_requirements": [
+    "TCP to an OPC UA endpoint exposing AVEVA InTouch data (commonly opc.tcp://HOST:4840 or gateway-specific port)",
+    "Reachable OPC UA certificate/security chain when secure endpoints are enabled",
+    "Optional shared/local access to exported InTouch tag catalogs in CSV or JSON format"
+  ],
+  "sdk_requirements": [
+    "Python package asyncua for live OPC UA sessions"
+  ],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "opcua_session",
+    "opcua_security_modes",
+    "certificate_auth_optional",
+    "namespace_browse",
+    "objects_browse_preview",
+    "node_id_reads",
+    "tag_to_node_resolution",
+    "csv_catalog_support",
+    "json_catalog_support",
+    "profiles",
+    "partial_results",
+    "dry_run",
+    "structured_error_reporting"
+  ],
+  "domains": [
+    "raw",
+    "production",
+    "quality",
+    "energy",
+    "maintenance"
+  ],
+  "notes": [
+    "This connector intentionally covers AVEVA/Wonderware InTouch through an OPC UA-capable northbound exposure, typically AVEVA OI Gateway or similar integration infrastructure.",
+    "Optional CSV/JSON tag catalog exports are supported for discovery assistance and tag-to-node resolution, but they do not replace the live OPC UA data path.",
+    "Native OPC DA/DCOM, SuiteLink/DDE, proprietary historian schemas and in-process InTouch runtime APIs are intentionally out of scope for this connector version.",
+    "Local implementation is serious and usable, but final confidence still depends on a real AVEVA/InTouch deployment, live tags/node ids, credentials, certificates and version-specific behavior."
+  ]
+}

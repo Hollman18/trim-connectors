@@ -1,0 +1,46 @@
+{
+  "connector_id": "profinet",
+  "category": "ot",
+  "runtime": "python",
+  "entrypoint": "connectors.ot.profinet.connector:ProfinetConnector",
+  "status": "implemented-v2-hardened",
+  "priority": 3,
+  "auth_type": "ip_port",
+  "recommended_library": "asyncua (OPC UA) and pymodbus (Modbus TCP)",
+  "license_status": "approved",
+  "compatibility_status": "gateway-only",
+  "network_requirements": [
+    "TCP 4840 when gateway_protocol=opcua",
+    "TCP 502 when gateway_protocol=modbus_tcp"
+  ],
+  "sdk_requirements": [],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "gateway_northbound_access",
+    "opcua_gateway_backend",
+    "modbus_tcp_gateway_backend",
+    "profiles",
+    "dry_run",
+    "indirect_profinet_metadata",
+    "backend_delegation",
+    "structured_logging",
+    "retry_inherited_from_backend",
+    "sanitized_output"
+  ],
+  "domains": [
+    "raw",
+    "telemetry",
+    "gateway",
+    "production",
+    "maintenance"
+  ],
+  "notes": [
+    "Implements indirect PROFINET access through a gateway northbound interface, not native universal PROFINET IO communication.",
+    "Primary supported northbound paths are OPC UA and Modbus TCP, selected with gateway_protocol and delegated to the hardened backend connector implementations.",
+    "The connector explicitly marks access as indirect/gateway-based so consumers do not confuse it with native PROFINET stack support.",
+    "Remaining uncertainty is limited to the actual gateway, network reachability, credentials/certificates and real tags/registers/nodes exported by that gateway."
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "connector_id": "dlms_cosem",
+  "auth_type": "credentials",
+  "transport": "tcp",
+  "host": "127.0.0.1",
+  "port": 4059,
+  "timeout_seconds": 15,
+  "request_timeout_seconds": 15,
+  "max_retries": 2,
+  "retry_total_time_budget_seconds": 15,
+  "retry_base_delay_seconds": 0.25,
+  "retry_backoff_multiplier": 2.0,
+  "retry_max_delay_seconds": 2.0,
+  "auth_mode": "none",
+  "security_suite": 0,
+  "client_logical_address": 16,
+  "server_logical_address": 1,
+  "client_physical_address": null,
+  "server_physical_address": null,
+  "extended_addressing": false,
+  "use_get_many": true,
+  "read_max_points": 50,
+  "required_fields": [
+    "transport"
+  ],
+  "tcp_required_fields": [
+    "host"
+  ],
+  "serial_required_fields": [
+    "serial_port"
+  ],
+  "gateway_required_fields": [
+    "host",
+    "server_physical_address"
+  ],
+  "supported_transports": [
+    "tcp",
+    "serial",
+    "gateway"
+  ],
+  "supported_auth_modes": [
+    "none",
+    "lls",
+    "hls_gmac",
+    "hls_common"
+  ],
+  "common_read_template": {
+    "interface": "register",
+    "obis": "1.0.1.8.0.255",
+    "attribute": 2,
+    "engineering_unit": "kWh"
+  }
+}

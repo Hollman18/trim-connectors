@@ -1,0 +1,47 @@
+{
+  "connector_id": "mqtt_sparkplug_b",
+  "category": "iot",
+  "runtime": "python",
+  "entrypoint": "connectors.iot.mqtt_sparkplug_b.connector:MqttSparkplugBConnector",
+  "status": "implemented-v2-hardened",
+  "priority": 2,
+  "auth_type": "credentials",
+  "recommended_library": "paho-mqtt",
+  "license_status": "approved",
+  "compatibility_status": "medium-high",
+  "network_requirements": [
+    "tcp/1883",
+    "tcp/8883",
+    "tcp/443 (mqtt over websockets if broker exposes WSS)"
+  ],
+  "sdk_requirements": [],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "sparkplug_topic_namespace",
+    "sparkplug_state_topic",
+    "sparkplug_birth_data_death_command_topics",
+    "protobuf_payload_manual_decode",
+    "node_level_and_device_level_reads",
+    "dry_run",
+    "bounded_discovery_sampling",
+    "tls_transport",
+    "wss_transport",
+    "retry_backoff",
+    "sanitized_logging"
+  ],
+  "domains": [
+    "raw",
+    "production",
+    "energy"
+  ],
+  "notes": [
+    "Implements Sparkplug B pragmatically as a hardened specialization over the existing MQTT connector rather than a separate transport stack.",
+    "Parses and constructs Sparkplug B topics for NBIRTH/DBIRTH/NDATA/DDATA/NDEATH/DDEATH/NCMD/DCMD and STATE.",
+    "Includes local manual protobuf decoding for the useful Sparkplug Payload subset: timestamp, seq, uuid, metrics, scalar values and basic metadata.",
+    "Discovery is bounded sampling of observed live topics, not an authoritative broker or namespace inventory.",
+    "Real interoperability still depends on broker availability, ACLs, credentials, real topic naming and real payload variants in the target environment."
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "connector_id": "mssql",
+  "auth_type": "credentials",
+  "timeout_seconds": 20,
+  "required_fields": [
+    "host",
+    "user",
+    "password"
+  ],
+  "optional_fields": [
+    "port",
+    "database",
+    "driver",
+    "dsn",
+    "encrypt",
+    "trust_server_certificate",
+    "login_timeout",
+    "query_timeout",
+    "discover_limit",
+    "autocommit",
+    "readonly",
+    "mars",
+    "application_name",
+    "workstation_id",
+    "trusted_connection",
+    "authentication",
+    "access_token",
+    "dry_run"
+  ],
+  "defaults": {
+    "port": 1433,
+    "driver": "ODBC Driver 18 for SQL Server",
+    "encrypt": true,
+    "trust_server_certificate": false,
+    "login_timeout": 20,
+    "query_timeout": 60,
+    "discover_limit": 100,
+    "autocommit": false,
+    "readonly": true,
+    "mars": false,
+    "application_name": "trim-mssql-connector"
+  },
+  "notes": [
+    "Uses pyodbc plus a system-installed ODBC SQL Server driver such as msodbcsql18.",
+    "Supports SQL authentication, ODBC DSN, trusted_connection, or access_token-based login.",
+    "Read path is intentionally read-only and rejects multi-statement or mutating SQL."
+  ]
+}

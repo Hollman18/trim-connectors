@@ -1,0 +1,29 @@
+{
+  "connector_id": "apache_kafka",
+  "auth_type": "credentials",
+  "timeout_seconds": 20,
+  "required_fields": [
+    "bootstrap_servers"
+  ],
+  "optional_fields": {
+    "host": "Single broker host alias for local/lab use when bootstrap_servers is omitted",
+    "port": 9092,
+    "topic": "Optional default topic for connect/test/read/discover",
+    "group_id": "trim-apache-kafka",
+    "security_protocol": "PLAINTEXT | SSL | SASL_PLAINTEXT | SASL_SSL",
+    "sasl_mechanism": "PLAIN | SCRAM-SHA-256 | SCRAM-SHA-512 | OAUTHBEARER | GSSAPI",
+    "sasl_username": "Required for SASL PLAIN/SCRAM",
+    "sasl_password": "Required for SASL PLAIN/SCRAM",
+    "ssl_ca_location": "Optional CA bundle path",
+    "ssl_certificate_location": "Optional client certificate path",
+    "ssl_key_location": "Optional client private key path",
+    "connect_check": "cluster | topic | consumer | none",
+    "auto_offset_reset": "earliest | latest | error",
+    "read_max_messages": 10,
+    "read_timeout_seconds": 20,
+    "poll_timeout_seconds": 1,
+    "discover_max_topics": 100,
+    "include_internal_topics": false,
+    "dry_run": false
+  }
+}

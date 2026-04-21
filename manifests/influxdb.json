@@ -1,0 +1,39 @@
+{
+  "connector_id": "influxdb",
+  "category": "databases",
+  "runtime": "python",
+  "entrypoint": "connectors.databases.influxdb.connector:InfluxDBConnector",
+  "status": "implemented-v2-hardened",
+  "priority": 1,
+  "auth_type": "token",
+  "recommended_library": "influxdb-client",
+  "license_status": "approved",
+  "compatibility_status": "high",
+  "network_requirements": [
+    "tcp/8086"
+  ],
+  "sdk_requirements": [
+    "influxdb-client"
+  ],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover"
+  ],
+  "domains": [
+    "raw",
+    "production",
+    "maintenance",
+    "quality",
+    "energy"
+  ],
+  "notes": [
+    "Implemented against the official InfluxDB v2 Python client and Flux query API.",
+    "Token/org authentication is the supported runtime path; this connector does not pretend to support legacy username/password v1 auth.",
+    "Structured reads build read-only Flux with range/measurement/field/tag filters, optional aggregateWindow, pivot, sorting and limit.",
+    "Raw Flux is allowed only with read-only guardrails; write/side-effect operations such as to(), experimental.to(), monitor.notify() and http.post() are blocked.",
+    "Discovery uses buckets plus Flux schema.measurements/measurementFieldKeys/measurementTagKeys and therefore depends on real bucket visibility and token scopes.",
+    "Live validation still requires a reachable InfluxDB v2/Cloud endpoint, real token, org, bucket and measurement data."
+  ]
+}

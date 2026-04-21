@@ -1,0 +1,56 @@
+{
+  "connector_id": "aveva_historian",
+  "category": "scada",
+  "runtime": "python",
+  "entrypoint": "connectors.scada.aveva_historian.connector:AvevaHistorianConnector",
+  "status": "implemented-locally-hardened",
+  "priority": 3,
+  "auth_type": "credentials",
+  "recommended_library": "pyodbc + ODBC Driver 18 for SQL Server",
+  "license_status": "approved-with-caveat",
+  "compatibility_status": "local_validated_remote_pending",
+  "network_requirements": [
+    "TCP 1433 by default or the SQL Server port used by the AVEVA Historian SQL instance",
+    "TLS recommended; encrypt=true by default",
+    "Reachability to the Runtime database or DSN that exposes AVEVA Historian retrieval objects"
+  ],
+  "sdk_requirements": [
+    "pyodbc",
+    "msodbcsql18 or another compatible SQL Server ODBC driver"
+  ],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "dry_run",
+    "sql_server_odbc",
+    "runtime_database_defaults",
+    "current_value_reads",
+    "historical_reads",
+    "tag_discovery",
+    "raw_sql_readonly",
+    "sql_auth",
+    "trusted_connection_optional",
+    "access_token_auth_optional",
+    "retry_backoff",
+    "structured_error_mapping",
+    "partial_results",
+    "deployment_overrideable_sources_and_columns",
+    "sanitized_logging"
+  ],
+  "domains": [
+    "raw",
+    "production",
+    "maintenance",
+    "quality",
+    "energy"
+  ],
+  "notes": [
+    "Chosen path is AVEVA Historian through its realistic SQL/ODBC retrieval surface on Microsoft SQL Server, typically the Runtime database and historian retrieval objects such as Tag, Live and History or site-specific equivalents.",
+    "All object and column names remain overrideable because AVEVA/Wonderware Historian deployments, views and query conventions vary by version and customer environment.",
+    "The connector is intentionally read-only and does not claim historian administration, writes/backfill, Windows-only IDE tooling or unsupported proprietary APIs.",
+    "Remaining uncertainty is limited to real historian availability, credentials, permissions, actual table/view exposure and live tag names/data.",
+    "Compliance caveat: deployment depends on host ODBC driver/runtime availability and environment-specific SQL Server/AVEVA Historian packaging assumptions; keep approved-with-caveat rather than treating it as frictionless pure-Python packaging."
+  ]
+}

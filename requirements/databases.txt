@@ -1,0 +1,9 @@
+psycopg
+PyMySQL
+pyodbc
+hdbcli
+snowflake-connector-python
+pymongo
+influxdb-client
+redis
+oracledb

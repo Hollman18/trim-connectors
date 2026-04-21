@@ -1,0 +1,51 @@
+{
+  "connector_id": "unified_namespace",
+  "category": "integrations",
+  "runtime": "python",
+  "entrypoint": "connectors.integrations.unified_namespace.connector:UnifiedNamespaceConnector",
+  "status": "implemented-v2-hardened",
+  "priority": 2,
+  "auth_type": "credentials",
+  "recommended_library": "paho-mqtt",
+  "license_status": "approved",
+  "compatibility_status": "high",
+  "network_requirements": [
+    "tcp/1883",
+    "tcp/8883",
+    "tcp/443 (mqtt over websockets if broker exposes WSS)"
+  ],
+  "sdk_requirements": [],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "mqtt_topic_taxonomy",
+    "namespace_roots",
+    "taxonomy_levels",
+    "selector_based_topic_building",
+    "default_selectors",
+    "topic_tail_segments",
+    "namespace_enrichment",
+    "dry_run",
+    "bounded_discovery_sampling",
+    "tls_transport",
+    "wss_transport",
+    "payload_json_text_binary",
+    "retry_backoff",
+    "sanitized_logging"
+  ],
+  "domains": [
+    "raw",
+    "production",
+    "energy",
+    "integrations"
+  ],
+  "notes": [
+    "Implements UNS pragmatically as MQTT topic taxonomy, not as a universal semantic model or governance layer.",
+    "Reuses the hardened MQTT connector for transport, TLS, retries and payload handling while specializing topic construction and namespace parsing around business selectors.",
+    "Builds topic filters from UNS selectors and enriches records with parsed namespace levels for downstream use.",
+    "Discovery is bounded topic sampling during a subscription window, not an authoritative broker inventory.",
+    "Real semantics still depend on the actual enterprise taxonomy, payload contract, ACLs and broker availability."
+  ]
+}

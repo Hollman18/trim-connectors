@@ -1,0 +1,90 @@
+{
+  "connector_id": "rockwell_factorytalk",
+  "auth_type": "credentials",
+  "timeout_seconds": 20,
+  "required_fields": [
+    "host"
+  ],
+  "optional_fields": [
+    "base_url",
+    "historian_base_url",
+    "pi_web_api_base_url",
+    "factorytalk_base_url",
+    "host",
+    "historian_host",
+    "pi_web_api_host",
+    "factorytalk_host",
+    "port",
+    "use_tls",
+    "web_api_path",
+    "historian_web_api_path",
+    "piwebapi_path",
+    "factorytalk_web_api_path",
+    "factorytalk_family",
+    "auth_mode",
+    "username",
+    "password",
+    "access_token",
+    "token",
+    "session_cookie",
+    "cookie",
+    "ntlm_username",
+    "ntlm_password",
+    "verify_tls",
+    "headers",
+    "user_agent",
+    "preflight_on_connect",
+    "connect_timeout_seconds",
+    "read_timeout_seconds",
+    "max_retries",
+    "retry_total_time_budget_seconds",
+    "retry_base_delay_seconds",
+    "retry_backoff_multiplier",
+    "retry_max_delay_seconds",
+    "discover_query",
+    "discover_preview_limit",
+    "discover_search_max_count",
+    "dry_run"
+  ],
+  "operations": {
+    "connect": {
+      "preflight": "GET /piwebapi/system"
+    },
+    "test": {
+      "checks": [
+        "GET /piwebapi/system",
+        "GET /piwebapi/dataservers",
+        "GET /piwebapi/assetservers"
+      ]
+    },
+    "read_current": {
+      "targets": [
+        "web_ids",
+        "historian point paths",
+        "AF attribute paths"
+      ],
+      "endpoints": [
+        "/piwebapi/streams/{webId}/value",
+        "/piwebapi/streamsets/value"
+      ]
+    },
+    "read_history": {
+      "targets": [
+        "web_ids",
+        "historian point paths",
+        "AF attribute paths"
+      ],
+      "endpoints": [
+        "/piwebapi/streams/{webId}/recorded",
+        "/piwebapi/streamsets/recorded"
+      ]
+    },
+    "discover": {
+      "endpoints": [
+        "/piwebapi/dataservers",
+        "/piwebapi/assetservers",
+        "/piwebapi/search/query"
+      ]
+    }
+  }
+}

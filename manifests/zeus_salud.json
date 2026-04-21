@@ -1,0 +1,36 @@
+{
+  "connector_id": "zeus_salud",
+  "category": "erp",
+  "runtime": "python",
+  "entrypoint": "connectors.erp.zeus_salud.connector:ZeusSaludConnector",
+  "status": "implemented-locally-hardened",
+  "priority": 3,
+  "auth_type": "credentials",
+  "recommended_library": "python-stdlib",
+  "license_status": "approved",
+  "compatibility_status": "local_validated_remote_pending",
+  "network_requirements": [],
+  "sdk_requirements": [],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "dry_run",
+    "json_exports",
+    "xml_exports",
+    "directory_mode",
+    "summary_mode",
+    "full_mode",
+    "read_only"
+  ],
+  "domains": [
+    "raw"
+  ],
+  "notes": [
+    "Implemented path: Zeus Salud consumed through exported JSON/XML artifacts used in RIPS/FEV workflows, not through an invented public live API.",
+    "This is an honest common-denominator integration surface supported by public Siesa/Zeus material describing Zeus Salud support for RIPS and Factura Electrónica de Venta workflows.",
+    "Out of scope for this connector: live Zeus proprietary APIs, direct database extraction, writeback/posting, or operational claims about schemas that were not validated against a customer environment.",
+    "Only real-environment validation remains pending: sample exports from a live Zeus Salud deployment and confirmation of customer-specific export structures and naming conventions."
+  ]
+}

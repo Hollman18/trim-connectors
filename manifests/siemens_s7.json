@@ -1,0 +1,36 @@
+{
+  "connector_id": "siemens_s7",
+  "category": "ot",
+  "runtime": "python",
+  "entrypoint": "connectors.ot.siemens_s7.connector:SiemensS7Connector",
+  "status": "implemented-v2-hardened",
+  "priority": 1,
+  "auth_type": "ip_port",
+  "recommended_library": "python-snap7",
+  "license_status": "approved",
+  "compatibility_status": "probable",
+  "network_requirements": [
+    "tcp/102"
+  ],
+  "sdk_requirements": [],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "profiles",
+    "dry_run"
+  ],
+  "domains": [
+    "raw",
+    "production",
+    "maintenance",
+    "energy",
+    "quality"
+  ],
+  "notes": [
+    "Implemented locally with python-snap7 around known S7 memory addresses, not symbolic engineering browse.",
+    "S7-1200 and S7-1500 often depend on CPU-side access settings and compatible non-optimized absolute addressing.",
+    "Remaining debt is expected to be PLC reachability, rack/slot correctness, real addresses/tags, and real permissions/security."
+  ]
+}

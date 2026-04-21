@@ -1,0 +1,50 @@
+{
+  "connector_id": "iec104",
+  "auth_type": "ip_port",
+  "timeout_seconds": 10,
+  "host": "127.0.0.1",
+  "port": 2404,
+  "common_address": 1,
+  "originator_address": 0,
+  "init_mode": "interrogation",
+  "tick_rate_ms": 100,
+  "command_timeout_ms": 5000,
+  "connect_timeout_seconds": 5,
+  "read_timeout_seconds": 5,
+  "test_timeout_seconds": 5,
+  "max_retries": 2,
+  "retry_total_time_budget_seconds": 10,
+  "retry_base_delay_seconds": 0.25,
+  "retry_backoff_multiplier": 2.0,
+  "retry_max_delay_seconds": 2.0,
+  "interrogation_on_connect": false,
+  "counter_interrogation_on_connect": false,
+  "read_max_points": 100,
+  "required_fields": [
+    "host"
+  ],
+  "supported_asdu_types": [
+    "M_SP_NA_1",
+    "M_DP_NA_1",
+    "M_ST_NA_1",
+    "M_BO_NA_1",
+    "M_ME_NA_1",
+    "M_ME_NB_1",
+    "M_ME_NC_1",
+    "M_IT_NA_1",
+    "M_SP_TB_1",
+    "M_DP_TB_1",
+    "M_ST_TB_1",
+    "M_BO_TB_1",
+    "M_ME_TD_1",
+    "M_ME_TE_1",
+    "M_ME_TF_1",
+    "M_IT_TB_1"
+  ],
+  "supported_init_modes": [
+    "all",
+    "interrogation",
+    "counter_interrogation",
+    "none"
+  ]
+}

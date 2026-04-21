@@ -1,0 +1,10 @@
+{
+  "connector_id": "emaint",
+  "auth_type": "credentials",
+  "timeout_seconds": 10,
+  "required_fields": [
+    "host",
+    "username",
+    "password"
+  ]
+}

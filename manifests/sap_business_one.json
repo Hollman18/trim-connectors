@@ -1,0 +1,45 @@
+{
+  "connector_id": "sap_business_one",
+  "category": "erp",
+  "runtime": "python",
+  "entrypoint": "connectors.erp.sap_business_one.connector:SAPBusinessOneConnector",
+  "status": "implemented-v2-hardened",
+  "priority": 2,
+  "auth_type": "credentials",
+  "recommended_library": "requests",
+  "license_status": "approved",
+  "compatibility_status": "medium-high",
+  "network_requirements": [
+    "https/443 or Service Layer HTTPS port (commonly 50000)"
+  ],
+  "sdk_requirements": [],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "service_layer_login",
+    "session_cookie_auth",
+    "basic_auth",
+    "bearer_token",
+    "custom_header_auth",
+    "profiles",
+    "odata_next_link_pagination",
+    "dry_run_request_preview",
+    "service_document_discovery",
+    "metadata_discovery",
+    "structured_logging",
+    "retry_on_transient_errors",
+    "post_action_calls"
+  ],
+  "domains": [
+    "raw",
+    "production",
+    "maintenance"
+  ],
+  "notes": [
+    "Primary implementation path targets SAP Business One Service Layer over HTTPS/OData using Python requests.",
+    "DI API exists in the SAP Business One ecosystem but was not chosen as primary runtime because it is far less suitable for this repo's Python-first, locally testable architecture and is strongly tied to Windows/.NET/COM deployment realities.",
+    "Local implementation is hardened and unit-tested, but real validation still depends on a live SAP Business One Service Layer endpoint, valid company DB, credentials, and permissions."
+  ]
+}

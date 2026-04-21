@@ -1,0 +1,48 @@
+{
+  "connector_id": "sap_hana",
+  "category": "databases",
+  "runtime": "python",
+  "entrypoint": "connectors.databases.sap_hana.connector:SapHanaConnector",
+  "status": "implemented-locally-hardened",
+  "priority": 3,
+  "auth_type": "credentials",
+  "recommended_library": "hdbcli",
+  "license_status": "approved-with-caveat",
+  "compatibility_status": "medium",
+  "network_requirements": [
+    "tcp/443 for SAP HANA Cloud or the tenant/system database port exposed by the target landscape",
+    "access to SYS catalog views for discovery when metadata enumeration is required"
+  ],
+  "sdk_requirements": [
+    "hdbcli"
+  ],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "dry_run",
+    "parameterized_sql",
+    "named_parameterized_sql",
+    "structured_select",
+    "retry_backoff",
+    "tls_encryption",
+    "certificate_validation",
+    "catalog_discovery",
+    "read_only_guardrails"
+  ],
+  "domains": [
+    "raw",
+    "production",
+    "maintenance",
+    "quality",
+    "energy"
+  ],
+  "notes": [
+    "Implemented locally around the official SAP HANA Python DB-API driver hdbcli.",
+    "Read paths are intentionally hardened for safe, read-only usage and reject mutating or ambiguous SQL patterns.",
+    "Discovery targets SYS.TABLES, SYS.TABLE_COLUMNS, SYS.VIEWS and SYS.VIEW_COLUMNS and therefore depends on real catalog permissions.",
+    "Remaining uncertainty is limited to live SAP HANA environment validation: endpoint, credentials, permissions, TLS artifacts and real schemas/tables/views.",
+    "Compliance caveat: deployment posture depends on the SAP HANA client/runtime packaging model around hdbcli and target-environment assumptions; keep approved-with-caveat until packaging guidance is fully standardized."
+  ]
+}

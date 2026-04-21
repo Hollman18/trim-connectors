@@ -1,0 +1,49 @@
+{
+  "connector_id": "ignition",
+  "category": "scada",
+  "runtime": "python",
+  "entrypoint": "connectors.scada.ignition.connector:IgnitionConnector",
+  "status": "implemented-v2",
+  "priority": 3,
+  "auth_type": "credentials",
+  "recommended_library": "requests",
+  "license_status": "approved",
+  "compatibility_status": "medium",
+  "network_requirements": [
+    "https/8043 or custom gateway port",
+    "http/8088 only if gateway is intentionally exposed without TLS",
+    "access to /StatusPing and the configured Web Dev/custom HTTP endpoints"
+  ],
+  "sdk_requirements": [],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "dry_run",
+    "webdev_http_endpoints",
+    "custom_http_endpoints",
+    "basic_auth",
+    "bearer_token",
+    "session_cookie",
+    "gateway_status_ping",
+    "tag_reads_via_webdev_wrapper",
+    "tag_browse_via_webdev_wrapper",
+    "tag_history_via_webdev_wrapper",
+    "retry_backoff",
+    "structured_http_error_mapping",
+    "sanitized_request_preview"
+  ],
+  "domains": [
+    "raw",
+    "production",
+    "maintenance",
+    "quality",
+    "energy"
+  ],
+  "notes": [
+    "Ignition remote integration is implemented as an HTTP client to Web Dev or another custom gateway endpoint, not as a direct caller of internal system.tag scripting functions.",
+    "Local implementation is complete enough for dry-run, config validation, error handling, request shaping and unit tests; live validation still requires a real gateway/project and real credentials.",
+    "Historian reads depend on the remote Web Dev wrapper serializing system.tag.queryTagHistory results into JSON that Trim can consume."
+  ]
+}

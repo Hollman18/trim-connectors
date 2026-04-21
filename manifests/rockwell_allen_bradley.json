@@ -1,0 +1,24 @@
+{
+  "connector_id": "rockwell_allen_bradley",
+  "category": "plc",
+  "runtime": "python",
+  "entrypoint": "connectors.plc.rockwell_allen_bradley.connector:RockwellAllenBradleyConnector",
+  "status": "skeleton",
+  "priority": 3,
+  "auth_type": "ip_port",
+  "recommended_library": "pycomm3",
+  "license_status": "approved",
+  "compatibility_status": "unknown",
+  "network_requirements": [],
+  "sdk_requirements": [],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover"
+  ],
+  "domains": [
+    "raw"
+  ],
+  "notes": []
+}

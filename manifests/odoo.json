@@ -1,0 +1,48 @@
+{
+  "connector_id": "odoo",
+  "category": "erp",
+  "runtime": "python",
+  "entrypoint": "connectors.erp.odoo.connector:OdooConnector",
+  "status": "implemented-v2-hardened",
+  "priority": 2,
+  "auth_type": "credentials",
+  "recommended_library": "python-stdlib.xmlrpc.client",
+  "license_status": "approved",
+  "compatibility_status": "medium-high",
+  "network_requirements": [
+    "http/80 or https/443 to the Odoo base URL exposing /xmlrpc/2/common and /xmlrpc/2/object"
+  ],
+  "sdk_requirements": [],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "xmlrpc_common_endpoint",
+    "xmlrpc_object_endpoint",
+    "username_password_auth",
+    "api_key_auth_via_password_slot",
+    "search_read",
+    "search",
+    "search_count",
+    "read_by_ids",
+    "fields_get",
+    "execute_kw_readonly_by_default",
+    "profiles",
+    "dry_run_request_preview",
+    "ir_model_discovery",
+    "field_metadata_discovery",
+    "structured_logging",
+    "retry_on_transient_errors"
+  ],
+  "domains": [
+    "raw",
+    "production",
+    "maintenance"
+  ],
+  "notes": [
+    "Primary implementation path uses Odoo's documented External API over XML-RPC with Python stdlib xmlrpc.client rather than a third-party SDK.",
+    "The connector is locally implemented and unit-tested, but real validation still depends on an Odoo tenant exposing the External API, valid database/user/API key credentials, and actual model permissions.",
+    "Odoo plan/licensing can affect whether the External API is available at all; that is a real deployment constraint and remains environment-specific."
+  ]
+}

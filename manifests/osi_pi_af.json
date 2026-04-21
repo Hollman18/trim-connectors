@@ -1,0 +1,53 @@
+{
+  "connector_id": "osi_pi_af",
+  "category": "scada",
+  "runtime": "python",
+  "entrypoint": "connectors.scada.osi_pi_af.connector:OsiPiAfConnector",
+  "status": "implemented-v2-hardened",
+  "priority": 2,
+  "auth_type": "credentials",
+  "recommended_library": "requests (+ optional requests-kerberos/requests-ntlm)",
+  "license_status": "approved-with-caveat",
+  "compatibility_status": "deployment-dependent",
+  "network_requirements": [
+    "HTTPS to PI Web API"
+  ],
+  "sdk_requirements": [],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "af_first_scope",
+    "assetservers",
+    "assetdatabases",
+    "elements",
+    "attributes",
+    "af_attribute_path_enforcement",
+    "optional_pi_point_paths",
+    "af_server_resolution",
+    "af_database_resolution",
+    "element_resolution",
+    "attribute_listing",
+    "af_search_query",
+    "current_attribute_reads",
+    "recorded_history_reads",
+    "dry_run",
+    "structured_http_error_mapping",
+    "retry_on_transient_errors"
+  ],
+  "domains": [
+    "raw",
+    "maintenance",
+    "quality",
+    "energy",
+    "production"
+  ],
+  "notes": [
+    "AF-specific companion connector implemented over PI Web API, intentionally focused on PI Asset Framework rather than Windows-native AF SDK coverage.",
+    "Designed as AF-first: by default it expects AF attribute paths and only allows PI point paths when explicitly enabled.",
+    "Supports browsing and resolution of AF servers, databases, elements and attributes, plus current/history reads through stream endpoints using resolved attribute WebIds.",
+    "Remaining real-world uncertainty is limited to PI Web API reachability, AF model availability, credentials, permissions, SSO specifics and deployment topology.",
+    "Compliance caveat: optional integrated-auth/runtime paths and AF/PI environment specifics still justify approved-with-caveat rather than a fully frictionless packaging posture."
+  ]
+}

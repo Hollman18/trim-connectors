@@ -1,0 +1,56 @@
+{
+  "connector_id": "siesa",
+  "auth_type": "credentials",
+  "timeout_seconds": 30,
+  "base_url": "https://siesa.example.internal",
+  "primary_mode": "rest",
+  "rest_base_path": "/",
+  "soap_base_path": "/",
+  "verify_tls": true,
+  "pagination": {
+    "strategy": "none"
+  },
+  "profiles": {
+    "customers": {
+      "mode": "rest",
+      "path": "/api/customers",
+      "limit": 100,
+      "pagination": {
+        "strategy": "offset_limit"
+      }
+    },
+    "items": {
+      "mode": "rest",
+      "path": "/api/items",
+      "limit": 100,
+      "pagination": {
+        "strategy": "offset_limit"
+      }
+    },
+    "sales_orders": {
+      "mode": "soap",
+      "path": "/soap/orders",
+      "soap_action": "GetSalesOrders",
+      "soap_operation": "GetSalesOrders",
+      "soap_params": {
+        "page": 1
+      }
+    }
+  },
+  "discover_rest_paths": [],
+  "required_fields": [
+    "base_url",
+    "auth_mode"
+  ],
+  "basic_required_fields": [
+    "username",
+    "password"
+  ],
+  "bearer_required_fields": [
+    "access_token"
+  ],
+  "custom_header_required_fields": [
+    "auth_header_name",
+    "auth_header_value"
+  ]
+}

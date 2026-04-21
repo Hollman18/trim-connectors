@@ -1,0 +1,42 @@
+{
+  "connector_id": "oracle_database",
+  "category": "databases",
+  "runtime": "python",
+  "entrypoint": "connectors.databases.oracle_database.connector:OracleDatabaseConnector",
+  "status": "implemented-locally-hardened",
+  "priority": 1,
+  "auth_type": "credentials",
+  "recommended_library": "oracledb",
+  "license_status": "approved-with-caveat",
+  "compatibility_status": "medium-high",
+  "network_requirements": [
+    "tcp/1521",
+    "tcp/2484 (when TCPS is used)"
+  ],
+  "sdk_requirements": [
+    "oracledb"
+  ],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover"
+  ],
+  "domains": [
+    "raw",
+    "production",
+    "maintenance",
+    "quality",
+    "energy"
+  ],
+  "notes": [
+    "Uses Oracle-supported python-oracledb driver with thin mode by default and optional thick mode.",
+    "Supports DSN or host + service_name/sid connection styles.",
+    "Supports TCPS-related settings including wallet location and DN matching controls.",
+    "Read path is intentionally hardened: mutating SQL, comments, multi-statement batches, FOR UPDATE, and high-risk Oracle packages/functions are rejected.",
+    "Supports parameterized SQL and structured SELECT reads.",
+    "Discovery uses ALL_TAB_COLUMNS and ALL_OBJECTS and therefore reflects objects visible to the connected principal rather than claiming unrestricted catalog coverage.",
+    "Still requires real Oracle environment validation before stronger production claims.",
+    "Compliance caveat: deployment posture may depend on Oracle client/runtime mode, wallet handling, and environment-specific packaging assumptions; treat as approved-with-caveat until deployment packaging is fully standardized."
+  ]
+}

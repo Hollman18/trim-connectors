@@ -1,0 +1,53 @@
+{
+  "connector_id": "aveva_system_platform",
+  "category": "scada",
+  "runtime": "python",
+  "entrypoint": "connectors.scada.aveva_system_platform.connector:AvevaSystemPlatformConnector",
+  "status": "implemented-locally-hardened",
+  "priority": 3,
+  "auth_type": "credentials",
+  "recommended_library": "asyncua",
+  "license_status": "approved",
+  "compatibility_status": "local_validated_remote_pending",
+  "network_requirements": [
+    "TCP to an OPC UA endpoint exposing AVEVA System Platform data, commonly via OI Gateway or equivalent northbound service",
+    "Reachable OPC UA certificate/security chain when secure endpoints are enabled",
+    "Optional shared/local access to exported Galaxy/object/attribute catalogs in CSV or JSON format"
+  ],
+  "sdk_requirements": [
+    "Python package asyncua for live OPC UA sessions"
+  ],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "opcua_session",
+    "opcua_security_modes",
+    "certificate_auth_optional",
+    "namespace_browse",
+    "objects_browse_preview",
+    "node_id_reads",
+    "tag_to_node_resolution",
+    "attribute_path_resolution",
+    "csv_catalog_support",
+    "json_catalog_support",
+    "profiles",
+    "partial_results",
+    "dry_run",
+    "structured_error_reporting"
+  ],
+  "domains": [
+    "raw",
+    "production",
+    "quality",
+    "energy",
+    "maintenance"
+  ],
+  "notes": [
+    "This connector intentionally covers AVEVA System Platform through an OPC UA-capable northbound exposure, typically OI Gateway or similar integration infrastructure.",
+    "Optional CSV/JSON catalog exports can describe Galaxy, object and attribute metadata for discovery help and attribute_path-to-node resolution, but they do not replace the live OPC UA path.",
+    "GRAccess/.NET engineering APIs, native OPC DA/DCOM, SuiteLink and historian-specific schemas are intentionally out of scope for this connector version.",
+    "Local implementation is usable and locally validated, but final confidence still depends on a real AVEVA System Platform deployment, live endpoints, credentials, certificates and Galaxy/tag naming conventions."
+  ]
+}

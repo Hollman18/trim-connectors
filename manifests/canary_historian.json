@@ -1,0 +1,58 @@
+{
+  "connector_id": "canary_historian",
+  "category": "scada",
+  "runtime": "python",
+  "entrypoint": "connectors.scada.canary_historian.connector:CanaryHistorianConnector",
+  "status": "implemented-locally-hardened",
+  "priority": 3,
+  "auth_type": "token",
+  "recommended_library": "requests",
+  "license_status": "approved",
+  "compatibility_status": "local_validated_remote_pending",
+  "network_requirements": [
+    "HTTPS/HTTP access to the Canary Views Read API endpoint, commonly on /api/v2",
+    "Reachability to a real Canary Views/Read API service published by the target historian environment"
+  ],
+  "sdk_requirements": [
+    "requests"
+  ],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "views_read_api_v2",
+    "get_user_token",
+    "browse_nodes",
+    "browse_tags",
+    "browse_status",
+    "current_value_reads",
+    "historical_reads",
+    "aggregate_reads",
+    "raw_request_passthrough",
+    "api_token_auth",
+    "bearer_auth",
+    "user_token_auth",
+    "username_password_to_user_token",
+    "retry_on_transient_errors",
+    "structured_http_and_api_error_mapping",
+    "partial_results",
+    "dry_run_request_preview",
+    "continuation_capture",
+    "browse_assisted_tag_resolution"
+  ],
+  "domains": [
+    "raw",
+    "production",
+    "maintenance",
+    "quality",
+    "energy"
+  ],
+  "notes": [
+    "This connector explicitly covers Canary Historian through the Canary Views Web Read API v2 surface, not the write API or admin surface.",
+    "Public Canary materials reference the Read API docs site and product support for REST API / Web API access, making this the most defensible integration path for this repository.",
+    "Current, historical, aggregate, browse, browse-assisted tag resolution, discovery, retries, dry-run and structured error handling are implemented locally.",
+    "It intentionally does not claim write workflows, historian administration or unsupported proprietary SDK-only features.",
+    "The only intended remaining gaps are real environment validation, credentials, real tags/data, and live server/version behavior confirmation."
+  ]
+}

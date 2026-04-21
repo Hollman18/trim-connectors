@@ -1,0 +1,48 @@
+{
+  "connector_id": "sap_s4hana",
+  "category": "erp",
+  "runtime": "python",
+  "entrypoint": "connectors.erp.sap_s4hana.connector:SAPS4HANAConnector",
+  "status": "implemented-v2-hardened",
+  "priority": 1,
+  "auth_type": "credentials",
+  "recommended_library": "requests",
+  "license_status": "approved-with-caveat",
+  "compatibility_status": "medium-high",
+  "network_requirements": [
+    "https/443",
+    "sap rfc tcp ports only when transport=rfc and customer landscape allows it"
+  ],
+  "sdk_requirements": [
+    "SAP NW RFC SDK only for transport=rfc"
+  ],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "odata_https",
+    "rfc_optional",
+    "basic_auth",
+    "bearer_token",
+    "oauth2_client_credentials",
+    "custom_header_auth",
+    "profiles",
+    "odata_next_link_pagination",
+    "dry_run_request_preview",
+    "service_document_discovery",
+    "metadata_discovery",
+    "structured_logging",
+    "retry_on_transient_errors"
+  ],
+  "domains": [
+    "raw",
+    "production",
+    "maintenance"
+  ],
+  "notes": [
+    "Primary local implementation path uses HTTPS/OData via requests to avoid blocking on proprietary SAP RFC SDK availability.",
+    "RFC/BAPI support exists behind transport=rfc but requires pyrfc and a separately installed SAP NetWeaver RFC SDK.",
+    "Local implementation is hardened and unit-tested, but real validation still depends on active S/4HANA services, authorizations and customer landscape specifics."
+  ]
+}

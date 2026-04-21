@@ -1,0 +1,41 @@
+{
+  "connector_id": "snowflake",
+  "category": "databases",
+  "runtime": "python",
+  "entrypoint": "connectors.databases.snowflake.connector:SnowflakeConnector",
+  "status": "implemented-locally-hardened",
+  "priority": 1,
+  "auth_type": "credentials",
+  "recommended_library": "snowflake-connector-python",
+  "license_status": "approved-with-caveat",
+  "compatibility_status": "high",
+  "network_requirements": [
+    "tcp/443"
+  ],
+  "sdk_requirements": [
+    "snowflake-connector-python"
+  ],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover"
+  ],
+  "domains": [
+    "raw",
+    "production",
+    "maintenance",
+    "quality",
+    "energy"
+  ],
+  "notes": [
+    "Uses the official Snowflake Python connector.",
+    "Supports password auth, key-pair auth, OAuth, and driver-handled browser SSO flows.",
+    "TLS is handled by the Snowflake connector; OCSP checks stay enabled by default unless insecure_mode is explicitly set.",
+    "Read path is intentionally hardened: only read-only SQL prefixes allowed, mutating commands rejected, comments/multi-statement batches rejected.",
+    "Structured SELECT reads supported with parameter binding and identifier validation.",
+    "Discovery is intentionally scoped to configured database/discover_databases rather than claiming safe account-wide enumeration without explicit scope.",
+    "Real account, roles, warehouse, schema, and permissions validation still required before stronger claims.",
+    "Compliance caveat: deployment posture depends on the official Snowflake connector runtime and environment-specific auth/runtime packaging expectations; keep approved-with-caveat until install guidance is fully standardized by family."
+  ]
+}

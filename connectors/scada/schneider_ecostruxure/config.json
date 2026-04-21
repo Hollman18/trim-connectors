@@ -1,0 +1,46 @@
+{
+  "connector_id": "schneider_ecostruxure",
+  "auth_type": "credentials",
+  "timeout_seconds": 15,
+  "required_fields": [
+    "host"
+  ],
+  "optional_fields": [
+    "endpoint",
+    "port",
+    "path",
+    "family",
+    "product_family",
+    "deployment_profile",
+    "username",
+    "password",
+    "security_mode",
+    "security_policy",
+    "certificate_path",
+    "private_key_path",
+    "server_certificate_path",
+    "application_uri",
+    "application_name",
+    "session_timeout_seconds",
+    "browse_root_node_ids",
+    "browse_max_depth",
+    "browse_max_children",
+    "discover_max_nodes",
+    "read_max_nodes",
+    "profiles",
+    "namespace_hints",
+    "site",
+    "asset",
+    "dry_run",
+    "max_retries",
+    "retry_total_time_budget_seconds",
+    "retry_base_delay_seconds",
+    "retry_backoff_multiplier",
+    "retry_max_delay_seconds"
+  ],
+  "notes": [
+    "Implemented scope is Schneider Electric EcoStruxure exposed northbound through standard OPC UA.",
+    "Use endpoint directly when the product-specific OPC UA URL/path is known; otherwise host+port+path can be combined.",
+    "family is metadata plus guidance only; transport remains OPC UA in this implementation."
+  ]
+}

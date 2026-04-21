@@ -1,0 +1,41 @@
+{
+  "connector_id": "influxdb",
+  "auth_type": "token",
+  "timeout_seconds": 20,
+  "required_fields": [
+    "url",
+    "org",
+    "token"
+  ],
+  "optional_fields": [
+    "host",
+    "bucket",
+    "timeout",
+    "verify_ssl",
+    "use_tls",
+    "enable_gzip",
+    "debug",
+    "proxy",
+    "ssl_ca_cert",
+    "cert_file",
+    "cert_key_file",
+    "bucket_required_for_read",
+    "query_tag",
+    "default_range_start",
+    "discover_start",
+    "discover_limit",
+    "discover_buckets",
+    "dry_run"
+  ],
+  "defaults": {
+    "timeout": 20,
+    "verify_ssl": true,
+    "enable_gzip": true,
+    "debug": false,
+    "bucket_required_for_read": true,
+    "query_tag": "trim-influxdb-connector",
+    "default_range_start": "-1h",
+    "discover_start": "-30d",
+    "discover_limit": 50
+  }
+}

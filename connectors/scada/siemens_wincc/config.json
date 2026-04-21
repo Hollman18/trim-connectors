@@ -1,0 +1,36 @@
+{
+  "connector_id": "siemens_wincc",
+  "auth_type": "credentials",
+  "runtime": "python",
+  "transport": "opcua",
+  "timeout_seconds": 15,
+  "required_fields": [
+    "host_or_endpoint"
+  ],
+  "connection": {
+    "endpoint": "opc.tcp://wincc-host:4840",
+    "host": "wincc-host",
+    "port": 4840,
+    "username": "optional",
+    "password": "optional",
+    "security_mode": "none",
+    "security_policy": "None",
+    "certificate": "optional-path-or-env",
+    "private_key": "optional-path-or-env"
+  },
+  "limits": {
+    "read_max_nodes": 25,
+    "discover_max_depth": 2,
+    "discover_max_nodes": 50
+  },
+  "supported_query_fields": [
+    "node_id",
+    "node_ids",
+    "max_nodes",
+    "dry_run"
+  ],
+  "notes": [
+    "This connector targets Siemens WinCC systems exposed through OPC UA.",
+    "Native WinCC OA APIs and direct historian/archive access are out of scope for this implementation."
+  ]
+}

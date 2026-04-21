@@ -1,0 +1,63 @@
+{
+  "connector_id": "honeywell_experion",
+  "auth_type": "credentials",
+  "category": "plc",
+  "runtime": "python",
+  "recommended_library": "asyncua",
+  "transport": "opcua",
+  "minimal_config": {
+    "host": "experion-opcua.local",
+    "port": 4840,
+    "username": "opcuser",
+    "password": "env:HONEYWELL_EXPERION_PASSWORD"
+  },
+  "required_fields": [
+    "host or endpoint"
+  ],
+  "optional_fields": {
+    "endpoint": "opc.tcp://experion-opcua.local:4840",
+    "path": "",
+    "experion_family": "experion_pks",
+    "integration_mode": "opcua",
+    "site": "Plant-A",
+    "system": "Experion-Cluster-1",
+    "cluster": "ServerA",
+    "point_namespace_hint": "Area1.Unit101",
+    "timeout_seconds": 15,
+    "session_timeout_seconds": 60,
+    "dry_run": false,
+    "security_mode": "None",
+    "security_policy": "None",
+    "certificate_path": "/path/to/client-cert.der",
+    "private_key_path": "/path/to/client-key.pem",
+    "server_certificate_path": "/path/to/server-cert.der",
+    "application_uri": "urn:trim-connectors:honeywell:experion",
+    "application_name": "trim-connectors-honeywell-experion",
+    "retry_total_time_budget_seconds": 15,
+    "retry_base_delay_seconds": 0.5,
+    "retry_backoff_multiplier": 2.0,
+    "retry_max_delay_seconds": 4.0,
+    "max_retries": 2,
+    "read_max_nodes": 100,
+    "browse_root_node_ids": [
+      "i=85"
+    ],
+    "browse_max_depth": 2,
+    "browse_max_children": 50,
+    "discover_max_nodes": 200,
+    "profiles": {
+      "unit101": {
+        "domain": "production",
+        "point_names": [
+          "ns=2;s=Area1.Unit101.PV",
+          "ns=2;s=Area1.Unit101.MODE"
+        ]
+      }
+    }
+  },
+  "notes": [
+    "This connector specializes Honeywell Experion access through a standard OPC UA endpoint.",
+    "The defended family coverage is Experion PKS / LX or adjacent Experion server deployments that actually expose OPC UA northbound.",
+    "Historian-native APIs, engineering/admin APIs, writes/commands and alarm/event workflows are intentionally out of scope.",
+    "If security_mode/security_policy are enabled, client certificate and private key are required."
+  ]

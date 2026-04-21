@@ -1,0 +1,50 @@
+{
+  "connector_id": "rabbitmq",
+  "category": "integrations",
+  "runtime": "python",
+  "entrypoint": "connectors.integrations.rabbitmq.connector:RabbitMQConnector",
+  "status": "implemented-v2-hardened",
+  "priority": 2,
+  "auth_type": "credentials",
+  "recommended_library": "pika",
+  "license_status": "approved",
+  "compatibility_status": "probable",
+  "network_requirements": [
+    "tcp/5672",
+    "tcp/5671",
+    "tcp/15672",
+    "tcp/15671"
+  ],
+  "sdk_requirements": [
+    "pika"
+  ],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "dry_run",
+    "amqp_0_9_1",
+    "basic_get_queue_reads",
+    "passive_queue_validation",
+    "passive_exchange_validation",
+    "optional_management_http_api_discovery",
+    "amqps_tls",
+    "retry_backoff",
+    "structured_error_mapping",
+    "sanitized_logging"
+  ],
+  "domains": [
+    "raw",
+    "integrations",
+    "events",
+    "messaging"
+  ],
+  "notes": [
+    "Implements RabbitMQ AMQP 0-9-1 connectivity and bounded queue reads using pika.",
+    "Uses passive queue/exchange declarations for safe validation without mutating broker topology.",
+    "Supports optional RabbitMQ Management HTTP API discovery for queues, exchanges and bindings when the plugin is enabled and reachable.",
+    "Intentionally does not claim publisher workflows, topology creation, or long-lived streaming consumer workers.",
+    "Remaining debt should only be real-broker validation: broker reachability, credentials, vhosts, queues/exchanges, permissions and TLS settings."
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "connector_id": "opcua_ha",
+  "category": "ot",
+  "runtime": "python",
+  "entrypoint": "connectors.ot.opcua_ha.connector:OPCUAHAConnector",
+  "status": "implemented-locally-hardened",
+  "priority": 1,
+  "auth_type": "credentials",
+  "recommended_library": "asyncua",
+  "license_status": "approved",
+  "compatibility_status": "local_validated_remote_pending",
+  "network_requirements": [
+    "TCP to one or more OPC UA endpoints (commonly opc.tcp://HOST:4840)",
+    "Reachable OPC UA certificate/trust chain when secure endpoints are enabled"
+  ],
+  "sdk_requirements": [
+    "Python package asyncua"
+  ],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "dry_run",
+    "anonymous_auth",
+    "username_password_auth",
+    "opcua_security_modes",
+    "certificate_auth_optional",
+    "priority_failover",
+    "multi_endpoint_candidates",
+    "failover_metadata",
+    "namespace_preview",
+    "objects_browse_preview",
+    "node_id_reads",
+    "tag_reads",
+    "profiles",
+    "partial_results",
+    "reconnect_on_transient_failure",
+    "discover_depth_limits",
+    "discover_node_limits",
+    "sanitized_logging"
+  ],
+  "domains": [
+    "raw",
+    "production",
+    "maintenance",
+    "energy",
+    "quality"
+  ],
+  "notes": [
+    "HA means client-side failover across a configured ordered list of OPC UA endpoints. The connector keeps one active session at a time and switches to the next candidate when the active endpoint cannot be used.",
+    "It does not claim server clustering, cross-server state replication, consensus, automatic primary restoration or active-active semantics.",
+    "Only real-environment validation remains pending: live endpoint reachability, credentials, certificates, policies, namespace mapping and actual server-side failover behavior."
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "connector_id": "google_pubsub",
+  "auth_type": "credentials",
+  "timeout_seconds": 20,
+  "required_fields": [
+    "project_id"
+  ],
+  "optional_fields": [
+    "topic",
+    "subscription",
+    "auth_mode",
+    "service_account_json_path",
+    "service_account_info",
+    "api_endpoint",
+    "emulator_host",
+    "connect_check",
+    "dry_run",
+    "timeout_seconds",
+    "connect_timeout_seconds",
+    "read_timeout_seconds",
+    "max_retries",
+    "retry_base_delay_seconds",
+    "retry_backoff_multiplier",
+    "retry_max_delay_seconds",
+    "retry_total_time_budget_seconds",
+    "pull_max_messages",
+    "ack_messages",
+    "data_encoding",
+    "discover_max_results",
+    "include_topic_subscriptions",
+    "include_subscription_details",
+    "include_topic_details"
+  ],
+  "supported_auth_modes": [
+    "adc",
+    "service_account_file",
+    "service_account_info"
+  ],
+  "supported_connect_checks": [
+    "none",
+    "topic",
+    "subscription",
+    "topics",
+    "subscriptions"
+  ],
+  "supported_read_modes": [
+    "pull",
+    "subscription",
+    "topic"
+  ]
+}

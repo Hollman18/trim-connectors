@@ -1,0 +1,53 @@
+{
+  "connector_id": "opcua",
+  "category": "ot",
+  "runtime": "python",
+  "entrypoint": "connectors.ot.opcua.connector:OPCUAConnector",
+  "status": "implemented-v2-hardened",
+  "priority": 1,
+  "auth_type": "credentials",
+  "recommended_library": "asyncua",
+  "license_status": "approved",
+  "compatibility_status": "local_validated_remote_pending",
+  "network_requirements": [
+    "TCP to OPC UA endpoint (commonly opc.tcp://HOST:4840)",
+    "Reachable OPC UA certificate/trust chain when secure endpoints are enabled"
+  ],
+  "sdk_requirements": [
+    "Python package asyncua"
+  ],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "dry_run",
+    "anonymous_auth",
+    "username_password_auth",
+    "opcua_security_modes",
+    "certificate_auth_optional",
+    "namespace_preview",
+    "objects_browse_preview",
+    "node_id_reads",
+    "tag_reads",
+    "profiles",
+    "partial_results",
+    "reconnect_on_transient_failure",
+    "discover_depth_limits",
+    "discover_node_limits",
+    "sanitized_logging"
+  ],
+  "domains": [
+    "raw",
+    "production",
+    "maintenance",
+    "energy",
+    "quality"
+  ],
+  "notes": [
+    "Generic base OPC UA connector intended as the transversal OT building block for servers, gateways, PLC runtimes and SCADA layers exposing OPC UA.",
+    "Supports anonymous or username/password sessions, optional OPC UA security policies, generic browse/read workflows, dry-run previews and bounded discovery.",
+    "This connector is intentionally generic and vendor-neutral; vendor-specific modeling, historians or proprietary engineering APIs should live in separate connectors when they add real value.",
+    "Only real-environment validation remains pending: live endpoint reachability, credentials, certificates and real namespace/node mapping."
+  ]
+}

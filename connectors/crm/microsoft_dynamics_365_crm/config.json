@@ -1,0 +1,24 @@
+{
+  "connector_id": "microsoft_dynamics_365_crm",
+  "auth_type": "oauth2",
+  "resource_url": "https://contoso.crm.dynamics.com",
+  "tenant_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+  "client_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+  "client_secret": "env:D365_CRM_CLIENT_SECRET",
+  "api_version": "v9.2",
+  "scope": "https://contoso.crm.dynamics.com/.default",
+  "timeout_seconds": 30,
+  "max_retries": 3,
+  "top": 100,
+  "max_pages": 10,
+  "verify_tls": true,
+  "include_formatted_values": false,
+  "include_annotations": "",
+  "discover_entities": [
+    "account",
+    "contact"
+  ],
+  "label_languages": [
+    "1033"
+  ]
+}

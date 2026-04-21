@@ -1,0 +1,52 @@
+{
+  "connector_id": "iec61850",
+  "category": "ot",
+  "runtime": "python",
+  "entrypoint": "connectors.ot.iec61850.connector:IEC61850Connector",
+  "status": "implemented-locally-hardened",
+  "priority": 2,
+  "auth_type": "ip_port",
+  "recommended_library": "pyiec61850 (bindings for libiec61850)",
+  "license_status": "approved-with-caveat",
+  "compatibility_status": "local_validated_remote_pending",
+  "network_requirements": [
+    "TCP 102 (MMS) or the configured IEC 61850 server port",
+    "Reachable IED/server exposing IEC 61850 MMS northbound"
+  ],
+  "sdk_requirements": [
+    "Python package pyiec61850 for live MMS sessions",
+    "Optional SCL/ICD/CID/SCD file for offline model discovery and alias resolution"
+  ],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "dry_run",
+    "mms_client",
+    "object_reference_reads",
+    "functional_constraint_reads",
+    "profiles",
+    "dataset_expansion_from_model",
+    "scl_icd_cid_scd_model_parsing",
+    "offline_alias_resolution",
+    "csv_json_object_catalog",
+    "partial_results",
+    "retry_backoff",
+    "reconnect_on_transient_failure",
+    "sanitized_logging"
+  ],
+  "domains": [
+    "raw",
+    "energy",
+    "quality",
+    "maintenance",
+    "production"
+  ],
+  "notes": [
+    "Implements IEC 61850 northbound access through MMS/client semantics, not GOOSE/SV transport workflows.",
+    "Live runtime path is Python plus pyiec61850/libiec61850 because it is the most realistic fit for this repo's Python connector architecture while still mapping to the real IEC 61850 client stack.",
+    "Locally validated with unit tests, offline SCL parsing and fake MMS bridge coverage; only real IED/server connectivity and field validation remain pending.",
+    "Compliance caveat: deployment posture depends on libiec61850/pyiec61850 runtime packaging and real IED/vendor interoperability specifics, so keep approved-with-caveat until installation guidance is more standardized."
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "connector_id": "zeus_salud",
+  "auth_type": "file",
+  "timeout_seconds": 10,
+  "required_fields": [
+    "export_path"
+  ]
+}

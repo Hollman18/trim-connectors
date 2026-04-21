@@ -1,0 +1,44 @@
+{
+  "connector_id": "oracle_ebs",
+  "auth_type": "credentials",
+  "timeout_seconds": 30,
+  "base_url": "https://ebs.example.com",
+  "auth_mode": "basic",
+  "username": "env:ORACLE_EBS_USERNAME",
+  "password": "env:ORACLE_EBS_PASSWORD",
+  "primary_mode": "rest",
+  "rest_base_path": "/webservices/rest",
+  "soap_base_path": "/webservices/SOAProvider/plsql",
+  "verify_tls": true,
+  "default_limit": 100,
+  "max_pages": 3,
+  "pagination": {
+    "strategy": "none"
+  },
+  "test_mode": "rest",
+  "test_path": "/webservices/rest",
+  "discover_rest_paths": [
+    "/webservices/rest"
+  ],
+  "wsdl_path": "/webservices/SOAProvider/plsql/fnd_soaprovider/?WSDL",
+  "profiles": {
+    "rest_example": {
+      "mode": "rest",
+      "path": "/webservices/rest/xx_custom_api/orders",
+      "method": "GET",
+      "limit": 100,
+      "pagination": {
+        "strategy": "next_link"
+      }
+    },
+    "soap_example": {
+      "mode": "soap",
+      "path": "/webservices/SOAProvider/plsql/xx_order_service/",
+      "soap_action": "getOrder",
+      "soap_operation": "getOrder",
+      "soap_params": {
+        "orderNumber": "1001"
+      }
+    }
+  }
+}

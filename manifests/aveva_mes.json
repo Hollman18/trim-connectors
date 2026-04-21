@@ -1,0 +1,54 @@
+{
+  "connector_id": "aveva_mes",
+  "category": "mes",
+  "runtime": "python",
+  "entrypoint": "connectors.mes.aveva_mes.connector:AvevaMesConnector",
+  "status": "implemented-locally-hardened",
+  "priority": 3,
+  "auth_type": "credentials",
+  "recommended_library": "requests",
+  "license_status": "approved",
+  "compatibility_status": "local-ready",
+  "network_requirements": [
+    "HTTPS/HTTP reachability to an AVEVA MES northbound OData/REST endpoint",
+    "Access to the configured OData base path and service root (for example /api/odata/MES)",
+    "Permissions to read the target service document, $metadata and entity sets exposed by the environment"
+  ],
+  "sdk_requirements": [],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "odata_service_document",
+    "odata_metadata_read",
+    "entity_set_reads",
+    "generic_http_request",
+    "basic_auth",
+    "bearer_token",
+    "pat_basic_wrapper",
+    "api_key_header",
+    "session_cookie_auth",
+    "profiles",
+    "odata_nextlink_pagination",
+    "skip_top_pagination",
+    "dry_run_request_preview",
+    "retry_on_transient_errors",
+    "structured_http_error_mapping",
+    "env_var_secret_resolution",
+    "tls_verification_controls",
+    "metadata_preview_discovery"
+  ],
+  "domains": [
+    "raw",
+    "production",
+    "quality",
+    "maintenance",
+    "traceability"
+  ],
+  "notes": [
+    "This connector is intentionally scoped to AVEVA MES environments that expose a northbound OData/REST-like HTTP surface. That is the most realistic path that can be fully implemented and tested locally in this repo without a live customer system.",
+    "It does not claim generic coverage for every AVEVA MES deployment mode, proprietary Windows-only SDK, SOAP/WCF surface or direct database integration. Those remain out of scope unless the customer environment exposes them through the configured HTTP layer.",
+    "Local implementation covers configuration, auth shaping, request building, OData pagination, discovery, retries, logging and tests. Remaining uncertainty is limited to the real endpoint paths, entity names, credentials, permissions and live deployment specifics."
+  ]
+}

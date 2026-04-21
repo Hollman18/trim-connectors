@@ -1,0 +1,45 @@
+{
+  "connector_id": "siesa",
+  "category": "erp",
+  "runtime": "python",
+  "entrypoint": "connectors.erp.siesa.connector:SiesaConnector",
+  "status": "implemented-v2-hardened",
+  "priority": 3,
+  "auth_type": "credentials",
+  "recommended_library": "requests",
+  "license_status": "approved",
+  "compatibility_status": "medium",
+  "network_requirements": [
+    "https/443 or customer-defined HTTP(S) endpoint",
+    "customer-defined SOAP endpoint when legacy services are exposed"
+  ],
+  "sdk_requirements": [],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "rest_mode",
+    "soap_mode",
+    "basic_auth",
+    "bearer_token",
+    "custom_header_auth",
+    "profiles",
+    "pagination_next_link",
+    "pagination_offset_limit",
+    "dry_run_request_preview",
+    "structured_logging",
+    "retry_on_transient_errors"
+  ],
+  "domains": [
+    "raw",
+    "commercial",
+    "inventory",
+    "finance"
+  ],
+  "notes": [
+    "Public product pages for Siesa were reachable from this environment, but a stable public developer/API portal for ERP endpoints was not resolvable here; this connector therefore targets customer-exposed REST/SOAP integration surfaces without inventing universal product routes.",
+    "Implementation is strong and locally testable, but real compatibility depends on the exact Siesa deployment, partner layer, version, tenant, and middleware exposed by the customer.",
+    "No proprietary SDKs or redistribution-sensitive binaries were added; runtime stays on Python + requests only."
+  ]
+}

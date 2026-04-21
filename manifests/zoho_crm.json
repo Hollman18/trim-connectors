@@ -1,0 +1,24 @@
+{
+  "connector_id": "zoho_crm",
+  "category": "crm",
+  "runtime": "python",
+  "entrypoint": "connectors.crm.zoho_crm.connector:ZohoCrmConnector",
+  "status": "skeleton",
+  "priority": 3,
+  "auth_type": "oauth2",
+  "recommended_library": "requests",
+  "license_status": "review",
+  "compatibility_status": "unknown",
+  "network_requirements": [],
+  "sdk_requirements": [],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover"
+  ],
+  "domains": [
+    "raw"
+  ],
+  "notes": []
+}

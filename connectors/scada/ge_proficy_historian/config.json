@@ -1,0 +1,24 @@
+{
+  "connector_id": "ge_proficy_historian",
+  "auth_type": "credentials",
+  "timeout_seconds": 20,
+  "required_fields": [
+    "host"
+  ],
+  "recommended_runtime": "python",
+  "recommended_library": "requests",
+  "defaults": {
+    "api_path": "/historian-rest-api/v1",
+    "health_path": "/info",
+    "tags_path": "/tags",
+    "current_value_path_template": "/tags/{tag_name}/current",
+    "history_path_template": "/tags/{tag_name}/history",
+    "discover_query_param": "q",
+    "discover_limit_param": "limit",
+    "history_start_param": "startTime",
+    "history_end_param": "endTime",
+    "history_max_count_param": "maxCount",
+    "verify_tls": true,
+    "preflight_on_connect": true
+  }
+}

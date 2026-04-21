@@ -1,0 +1,54 @@
+{
+  "connector_id": "redis",
+  "auth_type": "credentials",
+  "timeout_seconds": 10,
+  "required_fields": [
+    "host"
+  ],
+  "optional_fields": [
+    "url",
+    "port",
+    "db",
+    "username",
+    "password",
+    "socket_timeout",
+    "socket_connect_timeout",
+    "health_check_interval",
+    "retry_on_timeout",
+    "ssl",
+    "ssl_check_hostname",
+    "ssl_cert_reqs",
+    "ssl_ca_certs",
+    "ssl_certfile",
+    "ssl_keyfile",
+    "client_name",
+    "decode_responses",
+    "stream_patterns",
+    "discover_match",
+    "discover_count",
+    "discover_max_streams",
+    "read_count",
+    "block_ms",
+    "dry_run"
+  ],
+  "defaults": {
+    "port": 6379,
+    "db": 0,
+    "socket_timeout": 10,
+    "socket_connect_timeout": 10,
+    "health_check_interval": 30,
+    "retry_on_timeout": true,
+    "ssl": false,
+    "ssl_check_hostname": true,
+    "ssl_cert_reqs": "required",
+    "client_name": "trim-redis-streams-connector",
+    "decode_responses": true,
+    "stream_patterns": [
+      "*"
+    ],
+    "discover_count": 100,
+    "discover_max_streams": 50,
+    "read_count": 100,
+    "block_ms": 0
+  }
+}

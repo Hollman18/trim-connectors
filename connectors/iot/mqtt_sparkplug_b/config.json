@@ -1,0 +1,27 @@
+{
+  "connector_id": "mqtt_sparkplug_b",
+  "auth_type": "credentials",
+  "timeout_seconds": 10,
+  "required_fields": [
+    "host"
+  ],
+  "optional_fields": [
+    "port",
+    "client_id",
+    "username",
+    "password",
+    "tls",
+    "ca_certs",
+    "namespace",
+    "group_id",
+    "edge_node_id",
+    "device_id",
+    "scada_host_id",
+    "read_message_types",
+    "discovery_message_types",
+    "include_state_topic",
+    "protobuf_decode_mode",
+    "discovery_timeout_seconds",
+    "max_discovered_entities"
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "connector_id": "aveva_intouch",
+  "auth_type": "credentials",
+  "runtime": "python",
+  "transport": "opcua",
+  "timeout_seconds": 15,
+  "required_fields": [
+    "host"
+  ],
+  "optional_fields": [
+    "endpoint",
+    "port",
+    "username",
+    "password",
+    "security_mode",
+    "security_policy",
+    "certificate",
+    "private_key",
+    "discover_max_depth",
+    "discover_max_nodes",
+    "read_max_nodes",
+    "dry_run",
+    "profiles",
+    "tag_catalog_path",
+    "dictionary_path",
+    "catalog_format",
+    "catalog_delimiter",
+    "catalog_case_sensitive",
+    "catalog_preview_limit"
+  ],
+  "notes": [
+    "Live data path is OPC UA exposure for AVEVA InTouch, typically via AVEVA OI Gateway or similar integration layer.",
+    "Optional tag catalog files (CSV/JSON exports) are supported for discovery assistance and tag-to-node mapping.",
+    "Native OPC DA/DCOM and SuiteLink are intentionally out of scope for this Python/Linux connector implementation."
+  ]
+}

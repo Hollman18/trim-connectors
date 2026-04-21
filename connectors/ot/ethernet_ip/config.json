@@ -1,0 +1,45 @@
+{
+  "connector_id": "ethernet_ip",
+  "auth_type": "ip_port",
+  "timeout_seconds": 10,
+  "required_fields": [],
+  "optional_fields": {
+    "port": 44818,
+    "slot": 0,
+    "path": "192.168.1.10/0",
+    "vendor": "rockwell",
+    "init_tags": true,
+    "init_program_tags": true,
+    "tag_namespace_filter": "",
+    "max_read_tags": 32,
+    "dry_run": false
+  },
+  "read": {
+    "supported_fields": [
+      "tag",
+      "tags",
+      "dry_run"
+    ],
+    "examples": [
+      {
+        "tag": "Program:MainProgram.Counter"
+      },
+      {
+        "tags": [
+          "MyDint",
+          "MyTimer.ACC"
+        ]
+      }
+    ]
+  },
+  "notes": [
+    "Default EtherNet/IP port is TCP/44818; this connector validates port but relies on pycomm3 path semantics for actual transport behaviour",
+    "For ControlLogix chassis routing, host/slot becomes host/slot in pycomm3 path syntax; full path can be provided directly",
+    "pycomm3 is required for real connectivity and tag upload",
+    "At least one of host or path is required; path can be a full CIP route supported by pycomm3",
+    "pycomm3 upstream is no longer actively developed and officially documents Python support only through 3.10",
+    "There is no clearly superior drop-in replacement for the current Logix-focused behaviour; pylogix and cpppo are partial alternatives only",
+    "max_read_tags defaults to 32 to avoid oversized or noisy multi-tag reads by accident",
+    "Runtime responses expose stack_risk, library_alternatives and maturity metadata so guarded status remains visible to callers"
+  ]
+}

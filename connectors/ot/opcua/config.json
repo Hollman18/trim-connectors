@@ -1,0 +1,59 @@
+{
+  "connector_id": "opcua",
+  "auth_type": "credentials",
+  "category": "ot",
+  "runtime": "python",
+  "recommended_library": "asyncua",
+  "transport": "opcua",
+  "minimal_config": {
+    "host": "192.168.1.20",
+    "port": 4840,
+    "username": "opcuser",
+    "password": "env:OPCUA_PASSWORD"
+  },
+  "required_fields": [
+    "host or endpoint"
+  ],
+  "optional_fields": {
+    "endpoint": "opc.tcp://192.168.1.20:4840",
+    "path": "",
+    "vendor": "generic",
+    "asset": "line-1-plc",
+    "timeout_seconds": 15,
+    "session_timeout_seconds": 60,
+    "dry_run": false,
+    "security_mode": "None",
+    "security_policy": "None",
+    "certificate_path": "/path/to/client-cert.der",
+    "private_key_path": "/path/to/client-key.pem",
+    "server_certificate_path": "/path/to/server-cert.der",
+    "application_uri": "urn:trim-connectors:opcua",
+    "application_name": "trim-connectors-opcua",
+    "retry_total_time_budget_seconds": 15,
+    "retry_base_delay_seconds": 0.5,
+    "retry_backoff_multiplier": 2.0,
+    "retry_max_delay_seconds": 4.0,
+    "max_retries": 2,
+    "read_max_nodes": 100,
+    "browse_root_node_ids": [
+      "i=85"
+    ],
+    "browse_max_depth": 2,
+    "browse_max_children": 50,
+    "discover_max_nodes": 200,
+    "profiles": {
+      "line_1": {
+        "domain": "production",
+        "node_ids": [
+          "ns=2;s=Line1.Temperature",
+          "ns=2;s=Line1.State"
+        ]
+      }
+    }
+  },
+  "notes": [
+    "Generic OPC UA connector for standard northbound industrial endpoints.",
+    "Classic OPC DA/DCOM is intentionally out of scope and should use the dedicated opc_da path.",
+    "If security_mode/security_policy are enabled, client certificate and private key are required."
+  ]
+}

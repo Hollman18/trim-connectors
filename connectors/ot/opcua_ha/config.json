@@ -1,0 +1,71 @@
+{
+  "connector_id": "opcua_ha",
+  "auth_type": "credentials",
+  "category": "ot",
+  "runtime": "python",
+  "recommended_library": "asyncua",
+  "transport": "opcua",
+  "minimal_config": {
+    "endpoints": [
+      {
+        "name": "primary",
+        "endpoint": "opc.tcp://10.0.0.10:4840",
+        "priority": 1
+      },
+      {
+        "name": "secondary",
+        "endpoint": "opc.tcp://10.0.0.11:4840",
+        "priority": 2
+      }
+    ],
+    "username": "opcuser",
+    "password": "env:OPCUA_PASSWORD"
+  },
+  "required_fields": [
+    "endpoints or primary_endpoint/secondary_endpoints"
+  ],
+  "optional_fields": {
+    "failover_mode": "priority",
+    "prefer_primary_on_reconnect": false,
+    "retry_read_with_failover": true,
+    "path": "",
+    "vendor": "generic",
+    "asset": "line-1-plc-ha",
+    "timeout_seconds": 15,
+    "session_timeout_seconds": 60,
+    "dry_run": false,
+    "security_mode": "None",
+    "security_policy": "None",
+    "certificate_path": "/path/to/client-cert.der",
+    "private_key_path": "/path/to/client-key.pem",
+    "server_certificate_path": "/path/to/server-cert.der",
+    "application_uri": "urn:trim-connectors:opcua-ha",
+    "application_name": "trim-connectors-opcua-ha",
+    "retry_total_time_budget_seconds": 15,
+    "retry_base_delay_seconds": 0.5,
+    "retry_backoff_multiplier": 2.0,
+    "retry_max_delay_seconds": 4.0,
+    "max_retries": 2,
+    "read_max_nodes": 100,
+    "browse_root_node_ids": [
+      "i=85"
+    ],
+    "browse_max_depth": 2,
+    "browse_max_children": 50,
+    "discover_max_nodes": 200,
+    "profiles": {
+      "line_1": {
+        "domain": "production",
+        "node_ids": [
+          "ns=2;s=Line1.Temperature",
+          "ns=2;s=Line1.State"
+        ]
+      }
+    }
+  },
+  "notes": [
+    "HA here means client-side ordered failover across multiple OPC UA endpoints.",
+    "This is not OPC UA clustering, state replication or active-active reads.",
+    "Security and credentials are configured once and reused for endpoint candidates unless an endpoint object overrides host/port/path only."
+  ]
+}

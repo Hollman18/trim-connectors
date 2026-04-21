@@ -1,0 +1,50 @@
+{
+  "connector_id": "salesforce",
+  "category": "crm",
+  "runtime": "python",
+  "entrypoint": "connectors.crm.salesforce.connector:SalesforceConnector",
+  "status": "implemented-v2-hardened",
+  "priority": 1,
+  "auth_type": "oauth2",
+  "recommended_library": "requests",
+  "license_status": "approved",
+  "compatibility_status": "high",
+  "network_requirements": [
+    "https/443"
+  ],
+  "sdk_requirements": [],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "salesforce_rest_api",
+    "soql_read_only",
+    "query_all_optional",
+    "sobject_read",
+    "describe_global",
+    "describe_object",
+    "limits_endpoint",
+    "oauth2_access_token",
+    "oauth2_refresh_token",
+    "oauth2_client_credentials",
+    "username_password_flow_optional",
+    "profiles",
+    "next_records_pagination",
+    "dry_run",
+    "read_only_guardrails",
+    "structured_http_error_mapping",
+    "retry_on_transient_errors"
+  ],
+  "domains": [
+    "raw",
+    "commercial",
+    "service"
+  ],
+  "notes": [
+    "Local implementation is read-only and targets Salesforce REST API explicitly rather than hiding behavior behind a higher-level SDK abstraction.",
+    "Supports SOQL-based query reads, sObject reads, object/global describe discovery, limits checks, reusable profiles and bounded pagination handling.",
+    "Guardrails intentionally restrict SOQL to read-only SELECT patterns and block mutating or ambiguous statements.",
+    "Remaining unknowns are limited to real org connectivity, credentials, Connected App configuration, permissions/scopes and actual object/field visibility."
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "connector_id": "cognex_vision",
+  "category": "iot",
+  "runtime": "python",
+  "entrypoint": "connectors.iot.cognex_vision.connector:CognexVisionConnector",
+  "status": "implemented-locally-hardened",
+  "priority": 3,
+  "auth_type": "credentials",
+  "recommended_library": "requests",
+  "license_status": "approved",
+  "compatibility_status": "local_validated_remote_pending",
+  "network_requirements": [
+    "HTTP/HTTPS reachability to the Cognex device, gateway or companion web API endpoint",
+    "Valid credentials, token or API key if the target surface is authenticated",
+    "Knowledge of the real firmware-specific result, health and job/discovery endpoints when defaults differ"
+  ],
+  "sdk_requirements": [],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "dry_run",
+    "http_https",
+    "basic_auth",
+    "bearer_token",
+    "api_key_header",
+    "result_reads",
+    "job_reads",
+    "status_reads",
+    "generic_request",
+    "json_response_normalization",
+    "xml_response_normalization",
+    "request_preview_sanitization",
+    "profiles",
+    "retry_backoff",
+    "structured_http_error_mapping",
+    "discover_multi_endpoint_preview"
+  ],
+  "domains": [
+    "raw",
+    "quality",
+    "vision",
+    "edge"
+  ],
+  "notes": [
+    "This connector intentionally covers Cognex vision systems through configurable northbound HTTP/HTTPS surfaces, which is the most portable and locally testable option for this repo across In-Sight and DataMan style deployments.",
+    "The connector is read-only and focuses on connectivity, health/status, latest results, job metadata and bounded discovery previews; it does not claim support for writes, trigger execution, firmware changes or fieldbus command channels.",
+    "Remaining uncertainty is limited to real device availability, firmware/version-specific endpoints, credentials, permissions and actual result/job payload shapes in the customer environment."
+  ]
+}

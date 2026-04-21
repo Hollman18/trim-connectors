@@ -1,0 +1,51 @@
+{
+  "connector_id": "ge_proficy_historian",
+  "category": "scada",
+  "runtime": "python",
+  "entrypoint": "connectors.scada.ge_proficy_historian.connector:GeProficyHistorianConnector",
+  "status": "implemented-locally-hardened",
+  "priority": 3,
+  "auth_type": "credentials",
+  "recommended_library": "requests",
+  "license_status": "approved",
+  "compatibility_status": "local_validated_remote_pending",
+  "network_requirements": [
+    "HTTPS/HTTP access to a Proficy Historian REST/Web API layer or equivalent integration gateway",
+    "Reachability to the Historian deployment behind that northbound endpoint"
+  ],
+  "sdk_requirements": [
+    "requests"
+  ],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "historian_rest_preflight",
+    "tag_discovery_preview",
+    "current_value_reads",
+    "historical_reads",
+    "raw_request_passthrough",
+    "basic_auth",
+    "bearer_token",
+    "api_key_auth",
+    "retry_on_transient_errors",
+    "structured_http_error_mapping",
+    "partial_results",
+    "dry_run_request_preview",
+    "configurable_endpoint_templates"
+  ],
+  "domains": [
+    "raw",
+    "production",
+    "maintenance",
+    "quality",
+    "energy"
+  ],
+  "notes": [
+    "This connector explicitly covers GE Digital Proficy Historian through a northbound REST/Web API or equivalent HTTP/JSON gateway, not the entire Proficy product family.",
+    "The implementation uses configurable endpoint templates because actual Historian REST publication patterns vary by version, gateway and customer deployment.",
+    "Current and historical reads, connectivity tests, discovery preview, retries, dry-run and structured error mapping are implemented locally.",
+    "The only intended remaining gaps are real environment validation, credentials, real tags/data and deployment-specific licensing/version confirmation."
+  ]
+}

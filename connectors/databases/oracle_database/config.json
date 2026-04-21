@@ -1,0 +1,58 @@
+{
+  "connector_id": "oracle_database",
+  "auth_type": "credentials",
+  "timeout_seconds": 20,
+  "required_fields": [
+    "username",
+    "password"
+  ],
+  "conditional_requirements": [
+    "dsn or host + service_name/sid"
+  ],
+  "optional_fields": [
+    "host",
+    "port",
+    "dsn",
+    "service_name",
+    "sid",
+    "protocol",
+    "connect_timeout",
+    "transport_connect_timeout",
+    "retry_count",
+    "retry_delay",
+    "expire_time",
+    "stmtcachesize",
+    "arraysize",
+    "prefetchrows",
+    "fetch_lobs_as_strings",
+    "ssl_server_dn_match",
+    "ssl_server_cert_dn",
+    "wallet_location",
+    "wallet_password",
+    "config_dir",
+    "current_schema",
+    "discover_limit",
+    "discover_schemas",
+    "thin_mode",
+    "thick_mode",
+    "thick_lib_dir",
+    "dry_run"
+  ],
+  "defaults": {
+    "port": 1521,
+    "protocol": "tcp",
+    "connect_timeout": 20,
+    "transport_connect_timeout": 20,
+    "retry_count": 0,
+    "retry_delay": 1,
+    "expire_time": 0,
+    "stmtcachesize": 20,
+    "arraysize": 100,
+    "prefetchrows": 100,
+    "fetch_lobs_as_strings": true,
+    "ssl_server_dn_match": true,
+    "discover_limit": 100,
+    "thin_mode": true,
+    "thick_mode": false
+  }
+}

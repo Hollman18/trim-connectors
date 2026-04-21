@@ -1,0 +1,24 @@
+{
+  "endpoint": "opc.tcp://system-platform-gateway.local:4840",
+  "username": "operator",
+  "password": "env:AVEVA_SYSTEM_PLATFORM_PASSWORD",
+  "security_mode": "none",
+  "security_policy": "None",
+  "discover_max_depth": 2,
+  "discover_max_nodes": 100,
+  "read_max_nodes": 50,
+  "catalog_preview_limit": 25,
+  "catalog_format": "auto",
+  "catalog_delimiter": ",",
+  "catalog_case_sensitive": false,
+  "tag_catalog_path": "/data/aveva-system-platform-catalog.csv",
+  "profiles": {
+    "production_core": {
+      "attribute_paths": [
+        "Area1.Pump101.Speed",
+        "Area1.Pump101.Run"
+      ],
+      "domain": "production"
+    }
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "connector_id": "iec104",
+  "category": "ot",
+  "runtime": "python",
+  "entrypoint": "connectors.ot.iec104.connector:IEC104Connector",
+  "status": "implemented-locally-hardened",
+  "priority": 3,
+  "auth_type": "ip_port",
+  "recommended_library": "c104 (Fraunhofer iec104-python / lib60870-C)",
+  "license_status": "approved-with-caveat",
+  "compatibility_status": "medium",
+  "network_requirements": [
+    "TCP/2404 for IEC 60870-5-104"
+  ],
+  "sdk_requirements": [
+    "Optional c104 Python runtime for live sessions"
+  ],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "iec104_client_side",
+    "known_station_known_ioa_reads",
+    "supported_asdu_type_mapping",
+    "general_interrogation",
+    "counter_interrogation",
+    "profiles",
+    "partial_results",
+    "reconnect_on_transient_failure",
+    "dry_run",
+    "engineering_scale_offset",
+    "domain_metadata",
+    "structured_config_validation",
+    "runtime_dependency_gating"
+  ],
+  "domains": [
+    "raw",
+    "energy",
+    "production",
+    "maintenance",
+    "quality"
+  ],
+  "notes": [
+    "Targets IEC 104 client-side reads against already-known common address + IOA + ASDU type maps, which is the most honest locally completable scope for this repo.",
+    "Discovery is intentionally limited to capabilities, ASDU coverage and configured profiles; this connector does not pretend to auto-discover unknown remote point maps.",
+    "Control/write commands, TLS deployment details and field/security hardening are intentionally out of scope in this repo revision.",
+    "Only real-environment validation remains pending: RTU reachability, real IOA/type maps, transport security settings and field interoperability evidence.",
+    "Compliance caveat: deployment posture depends on c104/lib60870-backed runtime packaging and utility/OT topology specifics, so keep approved-with-caveat until family install guidance is stronger."
+  ]
+}

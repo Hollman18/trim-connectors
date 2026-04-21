@@ -1,0 +1,60 @@
+{
+  "connector_id": "ibm_maximo",
+  "auth_type": "oauth2",
+  "timeout_seconds": 30,
+  "required_fields": [
+    "base_url",
+    "auth_mode"
+  ],
+  "recommended_auth_modes": [
+    "maxauth",
+    "bearer"
+  ],
+  "api_family": "oslc",
+  "oslc_base_path": "/maximo/oslc",
+  "api_base_path": "/maximo/api",
+  "raw_base_path": "/",
+  "page_size": 100,
+  "max_pages": 10,
+  "lean": true,
+  "default_object_structure": "mxapiasset",
+  "default_select": "assetnum,description,status,siteid",
+  "default_where": "",
+  "default_saved_query": "",
+  "connect_preflight": false,
+  "test_path": "",
+  "discovery_paths": [
+    "/maximo/oslc/os"
+  ],
+  "discover_object_structures": [
+    "mxapiasset",
+    "mxapiwo",
+    "mxapilocation"
+  ],
+  "profiles": {
+    "assets": {
+      "mode": "object_structure",
+      "object_structure": "mxapiasset",
+      "select": "assetnum,description,status,siteid",
+      "page_size": 100,
+      "max_pages": 5,
+      "lean": true
+    },
+    "work_orders": {
+      "mode": "object_structure",
+      "object_structure": "mxapiwo",
+      "select": "wonum,description,status,siteid,assetnum,location",
+      "page_size": 100,
+      "max_pages": 5,
+      "lean": true
+    },
+    "locations": {
+      "mode": "object_structure",
+      "object_structure": "mxapilocation",
+      "select": "location,description,status,siteid",
+      "page_size": 100,
+      "max_pages": 5,
+      "lean": true
+    }
+  }
+}

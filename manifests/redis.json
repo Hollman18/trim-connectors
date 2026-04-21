@@ -1,0 +1,51 @@
+{
+  "connector_id": "redis",
+  "category": "databases",
+  "runtime": "python",
+  "entrypoint": "connectors.databases.redis.connector:RedisConnector",
+  "status": "implemented-v2-hardened",
+  "priority": 3,
+  "auth_type": "credentials",
+  "recommended_library": "redis",
+  "license_status": "approved",
+  "compatibility_status": "medium-high",
+  "network_requirements": [
+    "tcp/6379",
+    "tcp/6380 (when TLS-enabled managed Redis uses alternate port)"
+  ],
+  "sdk_requirements": [
+    "redis"
+  ],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "redis_streams_scope",
+    "xread",
+    "xrange",
+    "xrevrange",
+    "xinfo_stream",
+    "xinfo_groups",
+    "xinfo_consumers",
+    "scan_type_stream_discovery",
+    "url_or_host_port_config",
+    "acl_auth",
+    "tls_basic_support",
+    "dry_run",
+    "structured_error_mapping",
+    "retry_on_transient_errors"
+  ],
+  "domains": [
+    "raw",
+    "integrations",
+    "events"
+  ],
+  "notes": [
+    "Implementation is intentionally focused on Redis Streams rather than the full Redis command/data-type surface.",
+    "Read modes implemented include XREAD, XRANGE, XREVRANGE and XINFO variants relevant to stream metadata, groups and consumers.",
+    "Discovery uses SCAN plus TYPE filtering for stream keys and then enriches results with XINFO metadata because Redis provides no native account-wide stream inventory primitive.",
+    "Cluster, Sentinel and write/ack/recovery consumer-group flows remain out of scope in this local maturity stage.",
+    "Local implementation is complete modulo real Redis instance, credentials, streams and ACL validation."
+  ]
+}

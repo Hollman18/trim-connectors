@@ -1,0 +1,48 @@
+{
+  "connector_id": "bacnet",
+  "auth_type": "ip_port",
+  "timeout_seconds": 8,
+  "required_fields": [
+    "host"
+  ],
+  "optional_fields": {
+    "port": 47808,
+    "address": "192.168.1.40:47808",
+    "device_id": 1001,
+    "local_bind_host": "0.0.0.0",
+    "local_bind_port": 47809,
+    "local_network_prefix": 24,
+    "read_timeout_seconds": 5,
+    "discover_timeout_seconds": 3,
+    "discover_address": "192.168.1.255:47808",
+    "discover_low_limit": 0,
+    "discover_high_limit": 4194303,
+    "discover_max_devices": 25,
+    "discover_enrich_properties": [
+      "object-name",
+      "vendor-name",
+      "model-name",
+      "description"
+    ],
+    "read_max_requests": 50,
+    "use_target_for_discovery": true,
+    "dry_run": false,
+    "profiles": {
+      "ahu_status": {
+        "domain": "production",
+        "requests": [
+          {
+            "device_id": 1001,
+            "object_identifier": "analog-input,1",
+            "property_identifier": "present-value"
+          },
+          {
+            "device_id": 1001,
+            "object_identifier": "binary-input,2",
+            "property_identifier": "present-value"
+          }
+        ]
+      }
+    }
+  }
+}

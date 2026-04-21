@@ -1,0 +1,23 @@
+{
+  "connector_id": "canary_historian",
+  "auth_type": "token",
+  "timeout_seconds": 20,
+  "required_fields": [
+    "host"
+  ],
+  "recommended_runtime": "python",
+  "recommended_library": "requests",
+  "defaults": {
+    "port": 55236,
+    "use_tls": true,
+    "api_path": "/api/v2",
+    "timezone": "UTC",
+    "application": "trim-connectors",
+    "verify_tls": true,
+    "preflight_on_connect": true,
+    "auth_mode": "api_token",
+    "discover_max_size": 100,
+    "read_max_size": 1000,
+    "method_mode": "POST"
+  }
+}

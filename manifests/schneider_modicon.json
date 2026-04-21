@@ -1,0 +1,24 @@
+{
+  "connector_id": "schneider_modicon",
+  "category": "plc",
+  "runtime": "python",
+  "entrypoint": "connectors.plc.schneider_modicon.connector:SchneiderModiconConnector",
+  "status": "skeleton",
+  "priority": 3,
+  "auth_type": "ip_port",
+  "recommended_library": "pymodbus",
+  "license_status": "approved",
+  "compatibility_status": "unknown",
+  "network_requirements": [],
+  "sdk_requirements": [],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover"
+  ],
+  "domains": [
+    "raw"
+  ],
+  "notes": []
+}

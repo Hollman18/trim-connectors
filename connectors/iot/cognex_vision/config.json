@@ -1,0 +1,48 @@
+{
+  "connector_id": "cognex_vision",
+  "auth_type": "credentials",
+  "runtime": "python",
+  "transport": "http",
+  "timeout_seconds": 20,
+  "required_fields": [
+    "base_url"
+  ],
+  "optional_fields": [
+    "host",
+    "port",
+    "use_tls",
+    "device_family",
+    "auth_mode",
+    "username",
+    "password",
+    "access_token",
+    "api_key",
+    "api_key_header",
+    "headers",
+    "verify_tls",
+    "connect_timeout_seconds",
+    "read_timeout_seconds",
+    "max_retries",
+    "retry_total_time_budget_seconds",
+    "retry_base_delay_seconds",
+    "retry_backoff_multiplier",
+    "retry_max_delay_seconds",
+    "dry_run",
+    "preflight_on_connect",
+    "preflight_path",
+    "health_path",
+    "results_path",
+    "jobs_path",
+    "discover_paths",
+    "discover_preview_limit",
+    "default_result_record_path",
+    "default_job_record_path",
+    "default_status_record_path",
+    "profiles"
+  ],
+  "notes": [
+    "This connector targets configurable northbound HTTP/HTTPS surfaces exposed by Cognex vision devices or their companion web APIs.",
+    "Covered scope is intentionally focused on read-only health, result and job/discovery style calls for Cognex In-Sight and DataMan families when an HTTP surface exists.",
+    "Industrial fieldbus control planes such as EtherNet/IP, PROFINET, Modbus TCP, serial/native mode and vendor SDK embeddings are intentionally out of scope for this connector version."
+  ]
+}

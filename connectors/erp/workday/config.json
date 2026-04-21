@@ -1,0 +1,67 @@
+{
+  "connector_id": "workday",
+  "auth_type": "oauth2",
+  "runtime": "python",
+  "recommended_library": "requests",
+  "timeout_seconds": 30,
+  "max_retries": 3,
+  "host": "https://impl.workday.com",
+  "tenant": "my_tenant",
+  "api_base_path": "/ccx/api",
+  "api_version": "v1",
+  "token_url": "https://impl.workday.com/ccx/oauth2/my_tenant/token",
+  "auth_mode": "client_credentials",
+  "scope": "system",
+  "verify_tls": true,
+  "default_limit": 100,
+  "max_pages": 5,
+  "pagination_mode": "offset_limit",
+  "limit_param": "limit",
+  "offset_param": "offset",
+  "resource_path": "workers",
+  "test_path": "workers",
+  "discover_paths": [
+    "workers"
+  ],
+  "profiles": {
+    "workers": {
+      "mode": "collection",
+      "resource_path": "workers",
+      "record_path": "data",
+      "limit": 100
+    },
+    "worker_by_id": {
+      "mode": "resource",
+      "resource_path": "workers"
+    },
+    "custom_report": {
+      "mode": "report",
+      "report_path": "/ccx/api/v1/my_tenant/custom-report/example_report",
+      "record_path": "data"
+    }
+  },
+  "required_fields_by_auth_mode": {
+    "access_token": [
+      "host",
+      "tenant",
+      "access_token"
+    ],
+    "client_credentials": [
+      "host",
+      "tenant",
+      "client_id",
+      "client_secret"
+    ]
+  },
+  "optional_fields": [
+    "api_base_url",
+    "token_url",
+    "token_headers",
+    "token_data",
+    "headers",
+    "record_path",
+    "discover_paths",
+    "profiles",
+    "connect_preflight"
+  ]
+}

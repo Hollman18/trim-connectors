@@ -1,0 +1,24 @@
+{
+  "connector_id": "abb_ac500",
+  "category": "plc",
+  "runtime": "python",
+  "entrypoint": "connectors.plc.abb_ac500.connector:AbbAc500Connector",
+  "status": "skeleton",
+  "priority": 3,
+  "auth_type": "ip_port",
+  "recommended_library": "modbus/opcua/tbd",
+  "license_status": "review",
+  "compatibility_status": "unknown",
+  "network_requirements": [],
+  "sdk_requirements": [],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover"
+  ],
+  "domains": [
+    "raw"
+  ],
+  "notes": []
+}

@@ -1,0 +1,47 @@
+{
+  "connector_id": "profibus_gateway",
+  "auth_type": "ip_port",
+  "timeout_seconds": 15,
+  "required_fields": [
+    "host"
+  ],
+  "optional_fields": [
+    "gateway_protocol",
+    "endpoint",
+    "port",
+    "vendor",
+    "gateway_family",
+    "mapping_mode",
+    "unit",
+    "address_base",
+    "path",
+    "username",
+    "password",
+    "security_mode",
+    "security_policy",
+    "certificate_path",
+    "private_key_path",
+    "server_certificate_path",
+    "profiles",
+    "dry_run"
+  ],
+  "examples": {
+    "opcua": {
+      "host": "192.168.10.50",
+      "port": 4840,
+      "gateway_protocol": "opcua",
+      "browse_root_node_ids": [
+        "i=85"
+      ],
+      "dry_run": true
+    },
+    "modbus_tcp": {
+      "host": "192.168.10.60",
+      "port": 502,
+      "gateway_protocol": "modbus_tcp",
+      "unit": 1,
+      "address_base": "zero",
+      "dry_run": true
+    }
+  }
+}

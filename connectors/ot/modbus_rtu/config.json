@@ -1,0 +1,27 @@
+{
+  "connector_id": "modbus_rtu",
+  "auth_type": "linked",
+  "timeout_seconds": 10,
+  "required_fields": [
+    "port"
+  ],
+  "defaults": {
+    "unit": 1,
+    "baudrate": 9600,
+    "bytesize": 8,
+    "parity": "N",
+    "stopbits": 1,
+    "address_base": "zero",
+    "byte_order": "big",
+    "word_order": "big",
+    "strict": true,
+    "reconnect_on_timeout": true,
+    "max_retries": 2,
+    "source_type": "serial_rtu"
+  },
+  "notes": [
+    "Use port for a local serial endpoint such as /dev/ttyUSB0, /dev/ttyS0 or COM3.",
+    "Serial-over-IP URLs may work when the runtime serial stack supports them, but live validation still depends on the real environment.",
+    "Real success still requires the correct slave ID, serial parameters and vendor register map."
+  ]
+}

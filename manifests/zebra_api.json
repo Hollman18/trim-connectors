@@ -1,0 +1,48 @@
+{
+  "connector_id": "zebra_api",
+  "category": "iot",
+  "runtime": "python",
+  "entrypoint": "connectors.iot.zebra_api.connector:ZebraApiConnector",
+  "status": "implemented-locally-hardened",
+  "priority": 2,
+  "auth_type": "ip_port",
+  "recommended_library": "python stdlib socket",
+  "license_status": "approved",
+  "compatibility_status": "medium",
+  "network_requirements": [
+    "tcp/9100 to the Zebra printer or print engine exposing SGD over raw TCP",
+    "optional alternate raw SGD/listener port if the fleet is customized",
+    "network path to the device management/data plane on the printer LAN"
+  ],
+  "sdk_requirements": [],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "dry_run",
+    "sgd_getvar",
+    "sgd_getvars",
+    "sgd_do_safe_subset",
+    "raw_sgd_command_preview",
+    "identity_inventory",
+    "network_inventory",
+    "status_inventory",
+    "file_directory_listing",
+    "retry_backoff",
+    "socket_error_mapping",
+    "endpoint_or_host_port_config",
+    "safe_do_whitelist"
+  ],
+  "domains": [
+    "raw",
+    "maintenance",
+    "quality",
+    "traceability"
+  ],
+  "notes": [
+    "This connector intentionally targets Zebra Link-OS style SGD access over raw TCP because that is the most consistent local integration surface across many networked Zebra printers.",
+    "It does not claim coverage for every Zebra product family, cloud control plane, Android scanner/mobile-computer SDK, RFID API or browser UI endpoint.",
+    "Local implementation is strong for config validation, request formatting, retries, discover strategy and unit tests; real-device validation is still required for exact supported SGD variables, model differences and printer responses in the target fleet."
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "connector_id": "mitsubishi_melsec",
+  "category": "ot",
+  "runtime": "python",
+  "entrypoint": "connectors.ot.mitsubishi_melsec.connector:MitsubishiMelsecConnector",
+  "status": "implemented-v2-hardened",
+  "priority": 2,
+  "auth_type": "ip_port",
+  "recommended_library": "pymcprotocol",
+  "license_status": "approved",
+  "compatibility_status": "probable",
+  "network_requirements": [
+    "tcp/1025 (or site-specific MC Protocol TCP port) to reachable Mitsubishi PLC or Ethernet module with MC Protocol enabled"
+  ],
+  "sdk_requirements": [],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "mc_protocol_3e",
+    "mc_protocol_4e",
+    "typed_decode",
+    "word_device_reads",
+    "bit_device_reads",
+    "word_bit_mask_reads",
+    "single_point_reads",
+    "points_batch_reads",
+    "profiles",
+    "contiguous_point_grouping",
+    "scale_offset_unit",
+    "dry_run",
+    "structured_config_validation",
+    "retry_on_transient_errors",
+    "reconnect_on_read_failure"
+  ],
+  "domains": [
+    "raw",
+    "production",
+    "energy",
+    "quality",
+    "maintenance"
+  ],
+  "notes": [
+    "Implements Mitsubishi MELSEC Ethernet access over MC Protocol using pymcprotocol, with 3E as the practical default and 4E exposed as an opt-in advanced mode.",
+    "Discovery is intentionally capability-oriented: raw MC Protocol does not provide trustworthy semantic tag browsing without an external map/project export.",
+    "Supports practical typed reads from common word and bit device families, including point batching, profile-driven reads, scaling and bit masking where the memory map is known.",
+    "4E is exposed because the library supports it, but real validation against target hardware remains important before making stronger claims on that frame type.",
+    "Remaining real-world uncertainty is limited to actual PLC reachability, enabled MC port, correct network/station/module settings, model/device coverage and live validation of real device addresses."
+  ]
+}

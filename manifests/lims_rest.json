@@ -1,0 +1,46 @@
+{
+  "connector_id": "lims_rest",
+  "category": "integrations",
+  "runtime": "python",
+  "entrypoint": "connectors.integrations.lims_rest.connector:LIMSRestConnector",
+  "status": "implemented-v2-hardened",
+  "priority": 2,
+  "auth_type": "credentials",
+  "recommended_library": "requests",
+  "license_status": "approved",
+  "compatibility_status": "high",
+  "network_requirements": [
+    "https/443"
+  ],
+  "sdk_requirements": [],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "generic_rest_requests",
+    "odata_query_shortcuts",
+    "odata_nextlink_pagination",
+    "entity_set_profiles",
+    "service_document_discovery",
+    "metadata_xml_summary",
+    "openapi_summary_when_configured",
+    "oauth2_client_credentials",
+    "basic_auth",
+    "bearer_token",
+    "query_api_key",
+    "http_error_mapping",
+    "dry_run_request_preview"
+  ],
+  "domains": [
+    "raw",
+    "quality",
+    "traceability",
+    "laboratory"
+  ],
+  "notes": [
+    "Specialized northbound HTTP connector for LIMS platforms that expose REST/JSON or OData-compatible APIs.",
+    "Local implementation is hardened around config validation, OData query shortcuts, nextLink pagination, service/metadata discovery and structured error handling.",
+    "Remaining uncertainty is only environment-specific: real LIMS product, published endpoints, credentials, permissions and tenant data model."
+  ]
+}

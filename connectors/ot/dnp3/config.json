@@ -1,0 +1,38 @@
+{
+  "connector_id": "dnp3",
+  "auth_type": "ip_port",
+  "timeout_seconds": 10,
+  "transport": "tcp",
+  "port": 20000,
+  "master_address": 1,
+  "outstation_address": 1024,
+  "read_timeout_seconds": 10,
+  "test_timeout_seconds": 5,
+  "max_retries": 2,
+  "retry_total_time_budget_seconds": 10,
+  "retry_base_delay_seconds": 0.25,
+  "retry_backoff_multiplier": 2.0,
+  "retry_max_delay_seconds": 2.0,
+  "integrity_poll_on_connect": false,
+  "read_max_points": 100,
+  "required_fields": [
+    "host"
+  ],
+  "serial_required_fields": [
+    "serial_port"
+  ],
+  "supported_transports": [
+    "tcp",
+    "serial"
+  ],
+  "supported_point_types": [
+    "binary_input",
+    "double_bit_binary_input",
+    "binary_output_status",
+    "counter",
+    "frozen_counter",
+    "analog_input",
+    "analog_output_status",
+    "octet_string"
+  ]
+}

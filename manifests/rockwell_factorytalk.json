@@ -1,0 +1,60 @@
+{
+  "connector_id": "rockwell_factorytalk",
+  "category": "scada",
+  "runtime": "python",
+  "entrypoint": "connectors.scada.rockwell_factorytalk.connector:RockwellFactoryTalkConnector",
+  "status": "implemented-locally-hardened",
+  "priority": 3,
+  "auth_type": "credentials",
+  "recommended_library": "requests (+ optional requests-kerberos/requests-ntlm for integrated auth)",
+  "license_status": "approved-with-caveat",
+  "compatibility_status": "local_validated_remote_pending",
+  "network_requirements": [
+    "HTTPS/HTTP access to a FactoryTalk Historian PI Web API-compatible endpoint",
+    "Reachability to historian/data-asset servers through that web API layer"
+  ],
+  "sdk_requirements": [
+    "requests",
+    "optional: requests-kerberos for Kerberos/Negotiate auth",
+    "optional: requests-ntlm for NTLM auth"
+  ],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "factorytalk_historian_scope_validation",
+    "pi_web_api_system_health",
+    "dataserver_discovery",
+    "assetserver_discovery",
+    "historian_point_path_resolution",
+    "af_attribute_path_resolution",
+    "current_value_reads",
+    "recorded_history_reads",
+    "streamset_multi_read",
+    "partial_results",
+    "dry_run_request_preview",
+    "basic_auth",
+    "bearer_token",
+    "cookie_auth",
+    "kerberos_optional",
+    "ntlm_optional",
+    "retry_on_transient_errors",
+    "structured_http_error_mapping",
+    "factorytalk_alias_config_fields"
+  ],
+  "domains": [
+    "raw",
+    "production",
+    "maintenance",
+    "quality",
+    "energy"
+  ],
+  "notes": [
+    "This connector intentionally covers only Rockwell FactoryTalk Historian SE through a PI Web API-compatible northbound interface.",
+    "It does not claim to implement the entire FactoryTalk product portfolio; View/Linx/AssetCentre native APIs remain out of scope.",
+    "Implementation reuses the hardened PI Web API integration pattern already present in the repo and adds FactoryTalk-specific aliasing plus explicit scope enforcement.",
+    "The only expected remaining gap is live validation against a real FactoryTalk Historian deployment with real credentials, points, AF content and infrastructure specifics.",
+    "Compliance caveat: optional integrated-auth packages and deployment-specific FactoryTalk Historian publication patterns justify approved-with-caveat until packaging and auth guidance are fully standardized by family."
+  ]
+}

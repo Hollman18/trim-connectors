@@ -1,0 +1,40 @@
+{
+  "connector_id": "rabbitmq",
+  "auth_type": "credentials",
+  "timeout_seconds": 20,
+  "required_fields": [
+    "host",
+    "username",
+    "password"
+  ],
+  "optional_fields": {
+    "port": 5672,
+    "vhost": "/",
+    "queue": "Optional default queue for connect/test/read/discover",
+    "exchange": "Optional default exchange for connect/test/read/discover",
+    "routing_key": "Optional routing key hint for docs/discovery",
+    "exchange_type": "direct | fanout | topic | headers | x-delayed-message",
+    "ssl": false,
+    "verify_ssl": true,
+    "ssl_ca_file": "Optional CA bundle path for AMQPS",
+    "ssl_cert_file": "Optional client certificate path for AMQPS",
+    "ssl_key_file": "Optional client private key path for AMQPS",
+    "heartbeat_seconds": 30,
+    "connect_check": "queue | exchange | management_overview | none",
+    "enable_management_api": false,
+    "management_scheme": "http | https",
+    "management_host": "Defaults to host",
+    "management_port": 15672,
+    "management_username": "Defaults to username",
+    "management_password": "Defaults to password",
+    "management_verify_ssl": true,
+    "management_ca_file": "Optional CA bundle path for management HTTPS",
+    "read_max_messages": 10,
+    "auto_ack": true,
+    "payload_encoding": "auto | utf8 | json | base64 | hex",
+    "discover_max_items": 200,
+    "discover_include_bindings": true,
+    "include_default_exchanges": false,
+    "dry_run": false
+  }
+}

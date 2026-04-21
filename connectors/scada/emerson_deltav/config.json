@@ -1,0 +1,40 @@
+{
+  "connector_id": "emerson_deltav",
+  "auth_type": "credentials",
+  "runtime": "python",
+  "transport": "opcua",
+  "timeout_seconds": 15,
+  "required_fields": [
+    "host"
+  ],
+  "optional_fields": [
+    "endpoint",
+    "port",
+    "username",
+    "password",
+    "security_mode",
+    "security_policy",
+    "certificate",
+    "private_key",
+    "server_certificate",
+    "application_name",
+    "discover_max_depth",
+    "discover_max_nodes",
+    "read_max_nodes",
+    "history_max_values",
+    "dry_run",
+    "profiles",
+    "tag_catalog_path",
+    "dictionary_path",
+    "catalog_format",
+    "catalog_delimiter",
+    "catalog_case_sensitive",
+    "catalog_preview_limit",
+    "variant"
+  ],
+  "notes": [
+    "Live data path is DeltaV exposed through OPC UA, either directly or through a gateway/tunnel that converts the classic DeltaV OPC surface into OPC UA.",
+    "Optional CSV/JSON tag catalogs are supported for discovery assistance and tag-to-node mapping.",
+    "Native OPC DA/DCOM, direct historian database access and proprietary DeltaV APIs are intentionally out of scope for this Python/Linux connector implementation."
+  ]
+}

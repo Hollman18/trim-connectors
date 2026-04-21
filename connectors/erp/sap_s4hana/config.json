@@ -1,0 +1,40 @@
+{
+  "connector_id": "sap_s4hana",
+  "auth_type": "credentials",
+  "timeout_seconds": 30,
+  "transport": "odata",
+  "base_url": "https://example.sap.internal",
+  "service_path": "/sap/opu/odata/sap/API_BUSINESS_PARTNER",
+  "auth_mode": "basic",
+  "verify_tls": true,
+  "sap_client": "100",
+  "pagination": {
+    "strategy": "odata_next_link",
+    "max_pages": 3
+  },
+  "profiles": {
+    "business_partners": {
+      "path": "A_BusinessPartner",
+      "params": {
+        "$top": 100
+      }
+    },
+    "sales_orders": {
+      "path": "A_SalesOrder",
+      "params": {
+        "$top": 100
+      }
+    }
+  },
+  "required_fields": [
+    "transport",
+    "base_url"
+  ],
+  "rfc_required_fields": [
+    "ashost",
+    "sysnr",
+    "client",
+    "user",
+    "passwd"
+  ]
+}

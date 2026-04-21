@@ -1,0 +1,65 @@
+{
+  "connector_id": "factorytalk_linx",
+  "auth_type": "credentials",
+  "category": "scada",
+  "runtime": "python",
+  "recommended_library": "asyncua",
+  "minimal_config": {
+    "host": "factorytalk-linx.company.local",
+    "port": 4840,
+    "username": "svc_trim",
+    "password": "env:FACTORYTALK_LINX_PASSWORD"
+  },
+  "optional_fields": {
+    "endpoint": "opc.tcp://factorytalk-linx.company.local:4840",
+    "factorytalk_linx_endpoint": "opc.tcp://factorytalk-linx.company.local:4840",
+    "linx_endpoint": "opc.tcp://factorytalk-linx.company.local:4840",
+    "factorytalk_linx_host": "factorytalk-linx.company.local",
+    "linx_host": "factorytalk-linx.company.local",
+    "factorytalk_linx_port": 4840,
+    "linx_port": 4840,
+    "factorytalk_linx_family": "linx_gateway",
+    "factorytalk_linx_surface": "opcua",
+    "path": "",
+    "timeout_seconds": 15,
+    "session_timeout_seconds": 60,
+    "dry_run": false,
+    "security_mode": "None",
+    "security_policy": "None",
+    "certificate_path": "/path/to/client-cert.der",
+    "private_key_path": "/path/to/client-key.pem",
+    "server_certificate_path": "/path/to/server-cert.der",
+    "application_uri": "urn:trim-connectors:factorytalk-linx",
+    "application_name": "trim-connectors-factorytalk-linx",
+    "retry_total_time_budget_seconds": 15,
+    "retry_base_delay_seconds": 0.5,
+    "retry_backoff_multiplier": 2.0,
+    "retry_max_delay_seconds": 4.0,
+    "max_retries": 2,
+    "read_max_nodes": 100,
+    "browse_root_node_ids": [
+      "i=85"
+    ],
+    "browse_max_depth": 2,
+    "browse_max_children": 50,
+    "discover_max_nodes": 200,
+    "profiles": {
+      "line_1": {
+        "domain": "production",
+        "node_ids": [
+          "ns=2;s=[Shortcut]Program:MainProgram.Tag1",
+          "ns=2;s=[Shortcut]Program:MainProgram.Tag2"
+        ]
+      }
+    }
+  },
+  "required_fields": [
+    "host or endpoint"
+  ],
+  "notes": [
+    "This connector targets FactoryTalk Linx / FactoryTalk Linx Gateway through the exposed OPC UA endpoint, not a proprietary REST API.",
+    "Default OPC UA port is commonly 4840 unless the deployment changed it.",
+    "If security_mode/security_policy are enabled, client certificate and private key are required.",
+    "Real validation still depends on the live Linx namespace, credentials, certificates, and enabled server features."
+  ]
+}

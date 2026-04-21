@@ -1,0 +1,53 @@
+{
+  "connector_id": "dnp3",
+  "category": "ot",
+  "runtime": "python",
+  "entrypoint": "connectors.ot.dnp3.connector:DNP3Connector",
+  "status": "implemented-locally-hardened",
+  "priority": 3,
+  "auth_type": "ip_port",
+  "recommended_library": "pydnp3 (opendnp3 bindings)",
+  "license_status": "approved-with-caveat",
+  "compatibility_status": "medium",
+  "network_requirements": [
+    "TCP/20000 for DNP3 over IP when using tcp transport",
+    "serial device access when using serial transport"
+  ],
+  "sdk_requirements": [
+    "Optional validated opendnp3 Python bindings for live runtime"
+  ],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "dnp3_master_side",
+    "tcp_transport",
+    "serial_transport",
+    "integrity_poll_test",
+    "point_type_reads",
+    "group_index_reads",
+    "profiles",
+    "partial_results",
+    "reconnect_on_transient_failure",
+    "dry_run",
+    "engineering_scale_offset",
+    "domain_metadata",
+    "structured_config_validation",
+    "runtime_dependency_gating"
+  ],
+  "domains": [
+    "raw",
+    "energy",
+    "production",
+    "maintenance",
+    "quality"
+  ],
+  "notes": [
+    "Targets DNP3 master-side polling against already-known point maps over TCP or serial, which is the most honest and locally completable surface for this repo.",
+    "Discovery is intentionally limited to capabilities, supported point types and profiles; DNP3 does not provide a universal automatic point-map browsing model that should be faked here.",
+    "Write/control operations, secure authentication and advanced unsolicited/event orchestration are intentionally out of scope in this repo revision.",
+    "Only real-environment validation remains pending: validated bindings, outstation reachability, real addresses, point maps, classes/variations and field security specifics.",
+    "Compliance caveat: deployment posture depends on pydnp3/opendnp3 runtime packaging and real utility/OT topology specifics, so keep approved-with-caveat until installation guidance is more standardized."
+  ]
+}

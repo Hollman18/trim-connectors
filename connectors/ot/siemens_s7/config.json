@@ -1,0 +1,36 @@
+{
+  "connector_id": "siemens_s7",
+  "auth_type": "ip_port",
+  "timeout_seconds": 10,
+  "required_fields": [
+    "host"
+  ],
+  "optional_fields": {
+    "port": 102,
+    "rack": 0,
+    "slot": 1,
+    "timeout_seconds": 10,
+    "max_retries": 2,
+    "connection_type": 3,
+    "pdu_length": 480,
+    "dry_run": false,
+    "profiles": {
+      "line_1": {
+        "domain": "production",
+        "points": [
+          {
+            "name": "run_feedback",
+            "address": "DB1.DBX0.0",
+            "datatype": "bool"
+          },
+          {
+            "name": "temperature",
+            "address": "DB1.DBD4",
+            "datatype": "real",
+            "engineering_unit": "°C"
+          }
+        ]
+      }
+    }
+  }
+}

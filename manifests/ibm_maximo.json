@@ -1,0 +1,52 @@
+{
+  "connector_id": "ibm_maximo",
+  "category": "cmms",
+  "runtime": "python",
+  "entrypoint": "connectors.cmms.ibm_maximo.connector:IbmMaximoConnector",
+  "status": "implemented-v2-hardened",
+  "priority": 3,
+  "auth_type": "oauth2",
+  "recommended_library": "requests",
+  "license_status": "approved",
+  "compatibility_status": "local_validated_remote_pending",
+  "network_requirements": [
+    "HTTPS access to Maximo/Manage base URL",
+    "Published REST/OSLC object structures or exact tenant paths",
+    "Valid tenant auth (MaxAuth, bearer, cookie, API key or equivalent)"
+  ],
+  "sdk_requirements": [],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "oslc_object_structures",
+    "json_api_object_structures",
+    "maxauth",
+    "bearer_token",
+    "basic_auth_optional",
+    "cookie_auth",
+    "api_key_optional",
+    "custom_header_auth",
+    "profiles",
+    "dry_run",
+    "best_effort_discovery",
+    "tenant_specific_path_reads",
+    "pagination_nextpage",
+    "structured_http_error_mapping",
+    "retry_on_transient_errors",
+    "sanitized_logging"
+  ],
+  "domains": [
+    "raw",
+    "maintenance",
+    "service",
+    "assets"
+  ],
+  "notes": [
+    "Primary integration path is HTTP REST/OSLC via /maximo/oslc/os or /maximo/api/os, which is the most maintainable and tenant-flexible surface for this repo.",
+    "Discovery is intentionally best-effort because published object structures, metadata endpoints and path conventions vary substantially by Maximo/Manage tenant and deployment style.",
+    "Supports multiple practical auth modes including MaxAuth, bearer, cookie and custom headers without forcing a single IAM model.",
+    "Remaining uncertainty is limited to tenant-specific routes, credentials, permissions, published object structures and actual field/filter exposure in the target environment."
+  ]
+}

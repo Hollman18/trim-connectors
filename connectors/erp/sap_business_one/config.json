@@ -1,0 +1,50 @@
+{
+  "connector_id": "sap_business_one",
+  "auth_type": "credentials",
+  "timeout_seconds": 30,
+  "base_url": "https://sapb1.example.internal:50000",
+  "service_path": "/b1s/v2",
+  "auth_mode": "service_layer_login",
+  "verify_tls": true,
+  "login_path": "Login",
+  "logout_path": "Logout",
+  "healthcheck_path": "$metadata",
+  "healthcheck_method": "GET",
+  "healthcheck_response_mode": "text",
+  "pagination": {
+    "strategy": "odata_next_link",
+    "max_pages": 3
+  },
+  "profiles": {
+    "business_partners": {
+      "path": "BusinessPartners",
+      "params": {
+        "$top": 100
+      }
+    },
+    "items": {
+      "path": "Items",
+      "params": {
+        "$top": 100
+      }
+    },
+    "orders": {
+      "path": "Orders",
+      "params": {
+        "$top": 100
+      }
+    }
+  },
+  "required_fields": [
+    "base_url",
+    "auth_mode"
+  ],
+  "service_layer_login_required_fields": [
+    "company_db",
+    "username",
+    "password"
+  ],
+  "session_required_fields": [
+    "session_id"
+  ]
+}

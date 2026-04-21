@@ -1,0 +1,54 @@
+{
+  "connector_id": "node_red_api",
+  "category": "scada",
+  "runtime": "python",
+  "entrypoint": "connectors.scada.node_red_api.connector:NodeRedApiConnector",
+  "status": "implemented-locally",
+  "priority": 3,
+  "auth_type": "credentials",
+  "recommended_library": "requests",
+  "license_status": "approved",
+  "compatibility_status": "medium",
+  "network_requirements": [
+    "http/1880 or https on the deployed Node-RED listener port",
+    "access to the Node-RED Admin HTTP API under the configured admin_root",
+    "permissions for settings.read, flows.read, nodes.read and diagnostics.read as needed"
+  ],
+  "sdk_requirements": [],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "dry_run",
+    "admin_http_api",
+    "auth_login_inspection",
+    "credentials_token_exchange",
+    "bearer_token",
+    "basic_auth_fallback",
+    "settings_read",
+    "diagnostics_read",
+    "flows_read",
+    "flow_read",
+    "flow_state_read",
+    "nodes_read",
+    "module_read",
+    "module_set_read",
+    "generic_admin_request",
+    "retry_backoff",
+    "structured_http_error_mapping",
+    "sanitized_request_preview",
+    "discover_preview_limit",
+    "tls_verification_controls"
+  ],
+  "domains": [
+    "raw",
+    "integrations",
+    "edge"
+  ],
+  "notes": [
+    "This connector targets the Node-RED Admin HTTP API, not arbitrary HTTP endpoints published by flows.",
+    "For flow-published endpoints exposed via http in/http response nodes, keep that surface in node_red_flow_api so the scope remains explicit and maintainable.",
+    "Local implementation is complete for config validation, auth shaping, request building, response normalization, error handling and unit tests; live validation still requires a real Node-RED runtime, real permissions and real installed modules/flows."
+  ]
+}

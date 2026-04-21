@@ -1,0 +1,61 @@
+{
+  "connector_id": "siemens_opcenter",
+  "auth_type": "credentials",
+  "runtime": "python",
+  "base_url": "https://opcenter.example.com",
+  "odata_base_path": "/api/odata",
+  "service_root": "Execution",
+  "product_family": "opcenter_execution_like",
+  "surface": "odata_rest",
+  "auth_mode": "auto",
+  "timeout_seconds": 30,
+  "max_retries": 3,
+  "verify_tls": true,
+  "default_limit": 100,
+  "max_pages": 10,
+  "discover_roots": ["", "Execution", "Manufacturing", "MOM"],
+  "discover_include_metadata": true,
+  "required_fields": [
+    "base_url"
+  ],
+  "auth_examples": {
+    "basic": {
+      "auth_mode": "basic",
+      "username": "demo",
+      "password": "demo"
+    },
+    "bearer": {
+      "auth_mode": "bearer",
+      "access_token": "${OPCENTER_TOKEN}"
+    },
+    "api_key_header": {
+      "auth_mode": "api_key_header",
+      "api_key_header": "X-API-Key",
+      "api_key": "${OPCENTER_API_KEY}"
+    },
+    "session": {
+      "auth_mode": "session",
+      "session_cookie_name": "JSESSIONID",
+      "session_id": "${OPCENTER_SESSION_ID}"
+    }
+  },
+  "profiles": {
+    "service_document": {
+      "operation": "service_document",
+      "root": "Execution",
+      "response_mode": "json"
+    },
+    "metadata": {
+      "operation": "metadata",
+      "root": "Execution",
+      "response_mode": "text"
+    },
+    "orders": {
+      "operation": "entity_set",
+      "root": "Execution",
+      "entity_set": "Orders",
+      "limit": 100,
+      "response_mode": "json"
+    }
+  }
+}

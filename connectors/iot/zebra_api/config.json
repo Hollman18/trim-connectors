@@ -1,0 +1,50 @@
+{
+  "connector_id": "zebra_api",
+  "auth_type": "ip_port",
+  "timeout_seconds": 10,
+  "host": "192.168.1.50",
+  "port": 9100,
+  "preflight_vars": [
+    "device.unique_id",
+    "apl.name",
+    "ip.addr"
+  ],
+  "discover_identity_vars": [
+    "device.unique_id",
+    "apl.name",
+    "device.friendly_name",
+    "device.product_name",
+    "device.serial_number",
+    "device.languages"
+  ],
+  "discover_network_vars": [
+    "ip.addr",
+    "ip.netmask",
+    "ip.gateway",
+    "internal_wired.ip.addr",
+    "internal_wlan.ip.addr",
+    "bluetooth.enable"
+  ],
+  "discover_status_vars": [
+    "power.source",
+    "head.resolution.in_dpi",
+    "media.type",
+    "print.mode",
+    "print.tone",
+    "zpl.label_length",
+    "ezpl.print_width"
+  ],
+  "discover_include_file_dir": true,
+  "discover_file_dir_args": [
+    "E:",
+    "R:"
+  ],
+  "safe_do_commands": [
+    "file.dir"
+  ],
+  "allow_raw_command": true,
+  "allow_dangerous_do": false,
+  "strip_wrapping_quotes": true,
+  "command_prefix": "! U1",
+  "command_terminator": "\\r\\n"
+}

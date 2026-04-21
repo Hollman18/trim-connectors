@@ -1,0 +1,53 @@
+{
+  "connector_id": "mssql",
+  "category": "databases",
+  "runtime": "python",
+  "entrypoint": "connectors.databases.mssql.connector:MssqlConnector",
+  "status": "implemented-locally-hardened",
+  "priority": 2,
+  "auth_type": "credentials",
+  "recommended_library": "pyodbc + ODBC Driver 18 for SQL Server",
+  "license_status": "approved-with-caveat",
+  "compatibility_status": "local_validated_remote_pending",
+  "network_requirements": [
+    "TCP 1433 by default or custom SQL Server port",
+    "TLS recommended; encrypt=true by default"
+  ],
+  "sdk_requirements": [
+    "pyodbc",
+    "msodbcsql18 or compatible ODBC SQL Server driver"
+  ],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "dry_run",
+    "structured_select",
+    "raw_sql_readonly",
+    "parameterized_sql_positional",
+    "dsn_connection",
+    "sql_auth",
+    "access_token_auth",
+    "tls_encrypt",
+    "metadata_discovery",
+    "retry_backoff",
+    "structured_error_mapping",
+    "sanitized_logging"
+  ],
+  "domains": [
+    "raw",
+    "production",
+    "maintenance",
+    "quality",
+    "energy"
+  ],
+  "notes": [
+    "Local implementation covers config normalization, secure read-only SQL guardrails, retries, logging, and metadata discovery.",
+    "Supports SQL Server and Azure SQL style access patterns through pyodbc plus an ODBC SQL Server driver.",
+    "Supports DSN or explicit server/database configuration, positional parameterized SQL, structured SELECT reads, and INFORMATION_SCHEMA-based discovery.",
+    "Named parameters are intentionally not exposed because pyodbc uses positional placeholders for predictable behavior.",
+    "Real validation still requires a reachable SQL Server or Azure SQL endpoint plus credentials, catalog permissions, and host-level ODBC driver availability.",
+    "Compliance caveat: packaging and deployment depend on external ODBC driver availability and its vendor/runtime terms on the target host; treat as approved-with-caveat rather than frictionless pure-Python packaging."
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "connector_id": "mes_critical_manufacturing",
+  "category": "mes",
+  "runtime": "python",
+  "entrypoint": "connectors.mes.mes_critical_manufacturing.connector:MesCriticalManufacturingConnector",
+  "status": "implemented-v2-hardened",
+  "priority": 2,
+  "auth_type": "credentials",
+  "recommended_library": "requests",
+  "license_status": "approved",
+  "compatibility_status": "medium-high",
+  "network_requirements": [
+    "https/443 or the HTTPS port exposing Critical Manufacturing MES/Data Platform",
+    "access to /datamanager/odata for OData v4 reads",
+    "optional access to /SecurityPortal/api/tenant/<tenant>/oauth2/token for OAuth2 token acquisition"
+  ],
+  "sdk_requirements": [],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "dry_run",
+    "odata_v4_service_document",
+    "odata_v4_metadata",
+    "odata_dataset_read",
+    "odata_query_options",
+    "odata_nextlink_pagination",
+    "pat_basic_auth",
+    "bearer_token",
+    "security_portal_client_credentials",
+    "security_portal_jwt_bearer",
+    "security_portal_password_grant",
+    "profiles",
+    "generic_http_request",
+    "retry_backoff",
+    "structured_http_error_mapping",
+    "sanitized_request_preview",
+    "metadata_preview_discovery",
+    "tls_verification_controls"
+  ],
+  "domains": [
+    "raw",
+    "production",
+    "quality"
+  ],
+  "notes": [
+    "Primary implementation path targets Critical Manufacturing Data Platform OData v4 because it is the most realistic and locally testable northbound interface documented publicly.",
+    "Security Portal OAuth2 is modeled for machine-to-machine token acquisition, but the repo intentionally stops short of claiming any environment-specific scopes, tenants or datasets without a real instance.",
+    "Local implementation is hardened and unit-tested; real validation still depends on a live Critical Manufacturing environment, real credentials, real roles/scopes and real datasets/endpoints enabled in that tenant."
+  ]
+}

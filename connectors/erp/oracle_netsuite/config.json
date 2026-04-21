@@ -1,0 +1,53 @@
+{
+  "connector_id": "oracle_netsuite",
+  "auth_type": "oauth2",
+  "timeout_seconds": 30,
+  "account_id": "123456_SB1",
+  "base_url": "https://123456_SB1.suitetalk.api.netsuite.com",
+  "auth_mode": "oauth2",
+  "oauth2_token_url": "https://123456_SB1.suitetalk.api.netsuite.com/services/rest/auth/oauth2/v1/token",
+  "scope": "rest_webservices",
+  "verify_tls": true,
+  "default_limit": 100,
+  "max_pages": 3,
+  "suiteql_limit": 100,
+  "suiteql_max_pages": 5,
+  "metadata_catalog_path": "/services/rest/record/v1/metadata-catalog",
+  "query_path": "/services/rest/query/v1/suiteql",
+  "record_api_path": "/services/rest/record/v1",
+  "discover_record_types": [
+    "customer",
+    "salesOrder"
+  ],
+  "profiles": {
+    "customers": {
+      "mode": "rest",
+      "record_type": "customer",
+      "limit": 100
+    },
+    "sales_orders": {
+      "mode": "rest",
+      "record_type": "salesOrder",
+      "limit": 100
+    },
+    "suiteql_recent_transactions": {
+      "mode": "suiteql",
+      "suiteql": "SELECT id, tranid, trandate, entity FROM transaction ORDER BY trandate DESC"
+    }
+  },
+  "required_fields": [
+    "account_id",
+    "auth_mode"
+  ],
+  "oauth2_required_fields": [
+    "client_id",
+    "client_secret"
+  ],
+  "tba_required_fields": [
+    "consumer_key",
+    "consumer_secret",
+    "token_key",
+    "token_secret",
+    "realm"
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "connector_id": "salesforce",
+  "auth_type": "oauth2",
+  "runtime": "python",
+  "recommended_library": "requests",
+  "timeout_seconds": 30,
+  "max_retries": 3,
+  "default_limit": 100,
+  "max_pages": 10,
+  "api_version": "v61.0",
+  "auth_modes_supported": [
+    "access_token",
+    "username_password",
+    "refresh_token",
+    "client_credentials"
+  ],
+  "required_fields_by_auth_mode": {
+    "access_token": [
+      "access_token",
+      "instance_url"
+    ],
+    "username_password": [
+      "client_id",
+      "client_secret",
+      "username",
+      "password"
+    ],
+    "refresh_token": [
+      "client_id",
+      "client_secret",
+      "refresh_token"
+    ],
+    "client_credentials": [
+      "client_id",
+      "client_secret"
+    ]
+  },
+  "optional_fields": [
+    "security_token",
+    "scope",
+    "token_url",
+    "login_host",
+    "verify_tls",
+    "headers",
+    "profiles",
+    "discover_objects",
+    "query_all",
+    "connect_preflight"
+  ],
+  "notes": [
+    "Connector is read-only locally: query/describe/sobject GET/limits.",
+    "Real validation still requires a reachable Salesforce org, real connected app, and correct object permissions."
+  ]
+}

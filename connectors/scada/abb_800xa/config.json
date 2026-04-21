@@ -1,0 +1,45 @@
+{
+  "connector_id": "abb_800xa",
+  "auth_type": "credentials",
+  "timeout_seconds": 15,
+  "required_fields": [
+    "host"
+  ],
+  "optional_fields": [
+    "endpoint",
+    "port",
+    "family",
+    "product_family",
+    "deployment_profile",
+    "username",
+    "password",
+    "security_mode",
+    "security_policy",
+    "certificate",
+    "private_key",
+    "certificate_path",
+    "private_key_path",
+    "server_certificate_path",
+    "application_name",
+    "tag_catalog_path",
+    "dictionary_path",
+    "catalog_format",
+    "catalog_delimiter",
+    "catalog_case_sensitive",
+    "catalog_preview_limit",
+    "discover_max_depth",
+    "discover_max_nodes",
+    "read_max_nodes",
+    "history_max_values",
+    "profiles",
+    "site",
+    "asset",
+    "dry_run"
+  ],
+  "notes": [
+    "Implemented scope is ABB Ability System 800xA exposed northbound through standard OPC UA.",
+    "Use endpoint directly when the real OPC UA URL is known; otherwise host+port can be combined.",
+    "family is guidance metadata only; the implemented transport remains OPC UA.",
+    "Historical reads are supported only when the remote OPC UA endpoint actually exposes raw history."
+  ]
+}

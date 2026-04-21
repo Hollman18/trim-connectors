@@ -1,0 +1,39 @@
+{
+  "connector_id": "node_red_api",
+  "auth_type": "credentials",
+  "timeout_seconds": 20,
+  "required_fields": [
+    "base_url"
+  ],
+  "optional_fields": [
+    "host",
+    "port",
+    "use_tls",
+    "admin_root",
+    "auth_mode",
+    "username",
+    "password",
+    "access_token",
+    "token",
+    "client_id",
+    "scope",
+    "api_version",
+    "headers",
+    "verify_tls",
+    "dry_run",
+    "preflight_auth_login",
+    "preflight_on_connect",
+    "revoke_token_on_disconnect",
+    "max_retries",
+    "retry_total_time_budget_seconds",
+    "retry_base_delay_seconds",
+    "retry_backoff_multiplier",
+    "retry_max_delay_seconds",
+    "discover_preview_limit"
+  ],
+  "notes": [
+    "This connector targets the Node-RED Admin HTTP API only.",
+    "For HTTP endpoints published by Node-RED flows, use node_red_flow_api instead.",
+    "When auth_mode=credentials, the connector exchanges username/password at /auth/token and then calls admin endpoints with Bearer auth."
+  ]
+}

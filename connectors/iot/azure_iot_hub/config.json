@@ -1,0 +1,31 @@
+{
+  "connector_id": "azure_iot_hub",
+  "auth_type": "credentials",
+  "timeout_seconds": 30,
+  "required_fields": [
+    "host"
+  ],
+  "optional_fields": [
+    "connection_string",
+    "auth_mode",
+    "shared_access_key_name",
+    "shared_access_key",
+    "sas_token",
+    "api_version",
+    "verify_tls",
+    "token_ttl_seconds",
+    "max_retries",
+    "retry_total_time_budget_seconds",
+    "retry_base_delay_seconds",
+    "retry_backoff_multiplier",
+    "retry_max_delay_seconds",
+    "headers",
+    "profiles",
+    "test_mode",
+    "test_device_id",
+    "test_query",
+    "discover_include_service_stats",
+    "discover_include_query_preview",
+    "discover_query"
+  ]
+}

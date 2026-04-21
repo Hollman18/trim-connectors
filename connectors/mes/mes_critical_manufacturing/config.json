@@ -1,0 +1,25 @@
+{
+  "connector_id": "mes_critical_manufacturing",
+  "auth_type": "credentials",
+  "timeout_seconds": 30,
+  "required_fields": [
+    "base_url"
+  ],
+  "auth_modes": [
+    "auto",
+    "pat",
+    "basic",
+    "bearer",
+    "client_credentials",
+    "jwt_bearer",
+    "password",
+    "none"
+  ],
+  "defaults": {
+    "odata_base_path": "/datamanager/odata",
+    "default_root": "CDM",
+    "verify_tls": true,
+    "default_limit": 100,
+    "max_pages": 10
+  }
+}

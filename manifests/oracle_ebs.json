@@ -1,0 +1,51 @@
+{
+  "connector_id": "oracle_ebs",
+  "category": "erp",
+  "runtime": "python",
+  "entrypoint": "connectors.erp.oracle_ebs.connector:OracleEBSConnector",
+  "status": "implemented-v2-hardened",
+  "priority": 2,
+  "auth_type": "credentials",
+  "recommended_library": "requests",
+  "license_status": "approved",
+  "compatibility_status": "probable",
+  "network_requirements": [
+    "https/443"
+  ],
+  "sdk_requirements": [],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "integrated_soa_gateway",
+    "rest_mode",
+    "soap_mode",
+    "wsdl_fetch_preview",
+    "basic_auth",
+    "bearer_token",
+    "custom_header_auth",
+    "profiles",
+    "dry_run",
+    "json_response_parsing",
+    "xml_soap_parsing",
+    "soap_fault_detection",
+    "next_link_pagination",
+    "offset_limit_pagination",
+    "structured_http_error_mapping",
+    "retry_on_transient_errors",
+    "sanitized_logging"
+  ],
+  "domains": [
+    "raw",
+    "production",
+    "maintenance",
+    "commercial"
+  ],
+  "notes": [
+    "Primary integration path is Oracle EBS Integrated SOA Gateway over HTTPS, with REST preferred and SOAP/WSDL retained as a compatibility fallback where customers still expose that surface.",
+    "The connector intentionally avoids claiming direct database or internal PL/SQL integration as the primary pattern because that would be less portable and less honest for this repo's validation model.",
+    "Local implementation is hardened across auth, retries, error mapping, dry-run previews and response parsing; real validation still depends on an EBS instance with published ISG services and valid permissions.",
+    "Only real-environment validation remains pending: actual URLs, credentials, grants, published services, WSDLs/endpoints and tenant-specific payloads."
+  ]
+}

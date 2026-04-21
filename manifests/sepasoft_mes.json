@@ -1,0 +1,54 @@
+{
+  "connector_id": "sepasoft_mes",
+  "category": "mes",
+  "runtime": "python",
+  "entrypoint": "connectors.mes.sepasoft_mes.connector:SepasoftMesConnector",
+  "status": "implemented-locally-hardened",
+  "priority": 3,
+  "auth_type": "credentials",
+  "recommended_library": "requests",
+  "license_status": "approved",
+  "compatibility_status": "local-ready",
+  "network_requirements": [
+    "HTTPS/HTTP reachability to the Ignition gateway that hosts Sepasoft MES",
+    "Access to /StatusPing and to the project-specific Web Dev or custom HTTP endpoints that expose Sepasoft data northbound",
+    "Gateway/project roles that are allowed to execute the underlying Sepasoft wrapper logic and return JSON"
+  ],
+  "sdk_requirements": [],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "ignition_gateway_status_ping",
+    "webdev_http_wrapper",
+    "custom_http_wrapper",
+    "basic_auth",
+    "bearer_token",
+    "session_cookie_auth",
+    "api_key_header_auth",
+    "resource_request_mode",
+    "generic_http_request_mode",
+    "profile_based_query_presets",
+    "dry_run_request_preview",
+    "response_record_path_mapping",
+    "next_link_and_cursor_pagination",
+    "structured_http_error_mapping",
+    "retry_on_transient_errors",
+    "env_var_secret_resolution",
+    "sanitized_logging",
+    "tls_verification_controls"
+  ],
+  "domains": [
+    "raw",
+    "production",
+    "quality",
+    "traceability",
+    "oee"
+  ],
+  "notes": [
+    "Integration path chosen for this repo is Sepasoft MES exposed through Ignition Web Dev or another custom HTTP surface, because Sepasoft runs inside Ignition and does not present a universal public external REST API for every MES object family.",
+    "This connector does not pretend to call proprietary in-gateway Sepasoft internals directly from outside the gateway; instead it hardens the realistic northbound HTTP-wrapper pattern used in real projects.",
+    "Local implementation covers config validation, auth, request shaping, discovery, retries, pagination, error handling, docs and tests. Remaining uncertainty is limited to live gateway URLs, real endpoints, roles, credentials and the customer-specific wrapper behavior."
+  ]
+}

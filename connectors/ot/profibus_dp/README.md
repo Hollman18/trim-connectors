@@ -1,0 +1,26 @@
+# profibus_dp
+
+- Category: ot
+- Status: skeleton
+- Auth: credentials
+- Recommended library: tbd
+
+## Purpose
+Connector scaffold for profibus_dp.
+
+## Minimal config
+```json
+{
+  "connector_id": "profibus_dp",
+  "auth_type": "credentials",
+  "timeout_seconds": 10,
+  "required_fields": [
+    "host",
+    "username",
+    "password"
+  ]
+}
+```
+
+## Notes
+This connector must return the common JSON schema and avoid crashes on connection failure.

@@ -1,0 +1,10 @@
+{
+  "connector_id": "twilio_sms",
+  "auth_type": "credentials",
+  "timeout_seconds": 10,
+  "required_fields": [
+    "host",
+    "username",
+    "password"
+  ]
+}

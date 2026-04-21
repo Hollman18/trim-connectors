@@ -1,0 +1,52 @@
+{
+  "connector_id": "google_pubsub",
+  "category": "integrations",
+  "runtime": "python",
+  "entrypoint": "connectors.integrations.google_pubsub.connector:GooglePubSubConnector",
+  "status": "implemented-v2-hardened",
+  "priority": 2,
+  "auth_type": "credentials",
+  "recommended_library": "google-cloud-pubsub",
+  "license_status": "approved",
+  "compatibility_status": "high",
+  "network_requirements": [
+    "https/443",
+    "grpc over 443"
+  ],
+  "sdk_requirements": [
+    "google-cloud-pubsub",
+    "google-api-core",
+    "google-auth"
+  ],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "adc_auth",
+    "service_account_file_auth",
+    "service_account_info_auth",
+    "sync_pull_subscription_reads",
+    "optional_ack_after_pull",
+    "topic_metadata_reads",
+    "subscription_metadata_reads",
+    "topic_subscription_discovery",
+    "api_endpoint_override",
+    "emulator_host_support",
+    "utf8_base64_decoding",
+    "structured_retries",
+    "dry_run",
+    "structured_error_mapping"
+  ],
+  "domains": [
+    "raw",
+    "events",
+    "integrations"
+  ],
+  "notes": [
+    "Implemented locally against the official Google Cloud Pub/Sub Python client with synchronous pull-based reads as the main data path for this repo.",
+    "Supports auth via ADC, service account file or inline service account info, plus discovery of topics, subscriptions and topic-to-subscription relationships.",
+    "The current scope intentionally excludes publish, streaming pull, snapshots, seek and deep schema-management workflows.",
+    "Real validation against a live GCP project, IAM, subscriptions and credentials is still required before claiming field-tested or production-ready status."
+  ]
+}

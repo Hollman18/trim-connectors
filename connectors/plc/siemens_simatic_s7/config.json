@@ -1,0 +1,10 @@
+{
+  "connector_id": "siemens_simatic_s7",
+  "auth_type": "credentials",
+  "timeout_seconds": 10,
+  "required_fields": [
+    "host",
+    "username",
+    "password"
+  ]
+}

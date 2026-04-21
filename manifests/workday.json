@@ -1,0 +1,50 @@
+{
+  "connector_id": "workday",
+  "category": "erp",
+  "runtime": "python",
+  "entrypoint": "connectors.erp.workday.connector:WorkdayConnector",
+  "status": "implemented-locally-hardened",
+  "priority": 2,
+  "auth_type": "oauth2",
+  "recommended_library": "requests",
+  "license_status": "approved",
+  "compatibility_status": "local-ready",
+  "network_requirements": [
+    "https://<workday-host>/ccx/api/...",
+    "https://<workday-host>/ccx/oauth2/<tenant>/token"
+  ],
+  "sdk_requirements": [],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "oauth2_access_token",
+    "oauth2_client_credentials",
+    "tenant_scoped_api_base_url",
+    "profiles",
+    "dry_run_request_preview",
+    "collection_reads",
+    "resource_reads",
+    "report_reads",
+    "custom_path_reads",
+    "offset_limit_pagination",
+    "next_link_pagination",
+    "structured_http_error_mapping",
+    "retry_on_transient_errors",
+    "env_var_secret_resolution",
+    "structured_logging"
+  ],
+  "domains": [
+    "raw",
+    "people",
+    "hr",
+    "org",
+    "commercial"
+  ],
+  "notes": [
+    "The connector intentionally implements Workday REST transport, not SOAP, because REST is the most maintainable fit for this repo's local testing model.",
+    "Workday APIs are tenant-specific and feature-specific, so resource_path/test_path/discover_paths stay configurable instead of hardcoding claims about universally available objects.",
+    "Local implementation is complete at connector level; the remaining gap is only real tenant validation, credentials, scopes, permissions and live endpoint/object availability."
+  ]
+}

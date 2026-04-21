@@ -1,0 +1,51 @@
+{
+  "connector_id": "apache_kafka",
+  "category": "integrations",
+  "runtime": "python",
+  "entrypoint": "connectors.integrations.apache_kafka.connector:ApacheKafkaConnector",
+  "status": "implemented-v2-hardened",
+  "priority": 3,
+  "auth_type": "credentials",
+  "recommended_library": "confluent-kafka",
+  "license_status": "approved-with-caveat",
+  "compatibility_status": "probable",
+  "network_requirements": [
+    "tcp/9092",
+    "tcp/9093"
+  ],
+  "sdk_requirements": [
+    "confluent-kafka"
+  ],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "dry_run",
+    "cluster_metadata",
+    "topic_metadata",
+    "partition_metadata",
+    "consumer_sample_reads",
+    "partition_watermarks",
+    "payload_decoding_utf8_base64_hex_auto",
+    "ssl_transport",
+    "sasl_plain_scram_oauth_gssapi",
+    "retry_backoff",
+    "structured_error_mapping",
+    "sanitized_logging"
+  ],
+  "domains": [
+    "raw",
+    "integrations",
+    "events",
+    "streaming"
+  ],
+  "notes": [
+    "Implements Kafka metadata discovery and sampled consumer reads using confluent-kafka.",
+    "Supports PLAINTEXT, SSL, SASL_PLAINTEXT and SASL_SSL configuration paths, including common SASL mechanisms for enterprise environments.",
+    "Covers cluster/topic/partition metadata, bounded consumer reads, partition watermark inspection and payload decoding modes.",
+    "It intentionally does not claim producer workflows, Schema Registry integration, Kafka Connect administration or advanced consumer-group management.",
+    "Remaining debt should only be real-cluster validation: brokers, topics, credentials, TLS/SASL settings and ACLs.",
+    "Compliance caveat: deployment posture depends in part on librdkafka-backed runtime packaging through confluent-kafka on the target host; keep approved-with-caveat until install/runtime guidance is fully standardized by family."
+  ]
+}

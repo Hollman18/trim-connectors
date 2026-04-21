@@ -1,0 +1,53 @@
+{
+  "connector_id": "factorytalk_linx",
+  "category": "scada",
+  "runtime": "python",
+  "entrypoint": "connectors.scada.factorytalk_linx.connector:FactoryTalkLinxConnector",
+  "status": "implemented-v2-hardened",
+  "priority": 2,
+  "auth_type": "credentials",
+  "recommended_library": "asyncua",
+  "license_status": "approved",
+  "compatibility_status": "local_validated_remote_pending",
+  "network_requirements": [
+    "TCP to FactoryTalk Linx / Linx Gateway OPC UA endpoint (commonly opc.tcp://HOST:4840)",
+    "Reachable OPC UA certificate/trust chain when secure endpoints are enabled"
+  ],
+  "sdk_requirements": [
+    "Python package asyncua"
+  ],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "dry_run",
+    "anonymous_auth",
+    "username_password_auth",
+    "opcua_security_modes",
+    "certificate_auth_optional",
+    "single_tag_reads",
+    "multi_tag_reads",
+    "profiles",
+    "partial_results",
+    "reconnect_on_transient_failure",
+    "discover_depth_limits",
+    "discover_node_limits",
+    "rockwell_alias_config_fields",
+    "explicit_opcua_scope_validation",
+    "sanitized_logging"
+  ],
+  "domains": [
+    "raw",
+    "production",
+    "maintenance",
+    "energy",
+    "quality"
+  ],
+  "notes": [
+    "This connector intentionally covers FactoryTalk Linx only through its northbound OPC UA server exposure.",
+    "It does not claim native coverage of proprietary/admin Linx APIs, FactoryTalk View object models, or OPC DA/DCOM.",
+    "Implementation reuses the hardened generic OPC UA integration pattern already present in the repo and adds Linx-specific aliasing plus explicit scope enforcement.",
+    "The only expected remaining gap is live validation against a real FactoryTalk Linx deployment with real credentials, real tags, and real certificates/security settings."
+  ]
+}

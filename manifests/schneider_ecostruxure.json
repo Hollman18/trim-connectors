@@ -1,0 +1,51 @@
+{
+  "connector_id": "schneider_ecostruxure",
+  "category": "scada",
+  "runtime": "python",
+  "entrypoint": "connectors.scada.schneider_ecostruxure.connector:SchneiderEcostruxureConnector",
+  "status": "implemented-locally-hardened",
+  "priority": 3,
+  "auth_type": "credentials",
+  "recommended_library": "asyncua",
+  "license_status": "approved",
+  "compatibility_status": "local_validated_remote_pending",
+  "network_requirements": [
+    "TCP to the Schneider Electric EcoStruxure OPC UA endpoint (commonly opc.tcp://HOST:4840 or site-specific equivalent)",
+    "Reachable OPC UA certificate/trust chain when secure endpoints are enabled"
+  ],
+  "sdk_requirements": [
+    "Python package asyncua"
+  ],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "dry_run",
+    "anonymous_auth",
+    "username_password_auth",
+    "opcua_security_modes",
+    "certificate_auth_optional",
+    "profiles",
+    "partial_results",
+    "reconnect_on_transient_failure",
+    "discover_depth_limits",
+    "discover_node_limits",
+    "namespace_preview",
+    "sanitized_logging",
+    "family_guidance"
+  ],
+  "domains": [
+    "raw",
+    "production",
+    "maintenance",
+    "energy",
+    "quality"
+  ],
+  "notes": [
+    "Implemented path: Schneider Electric EcoStruxure consumed through a standard northbound OPC UA endpoint using asyncua.",
+    "This is a realistic common-denominator integration for local completion across EcoStruxure variants without inventing unsupported proprietary APIs.",
+    "Out of scope for this connector: proprietary family-specific REST/SOAP/SmartConnector/engineering APIs unless they are modeled in a dedicated connector.",
+    "Only real-environment validation remains pending: live endpoint reachability, credentials, certificates, namespaces/node ids, and product/license specifics."
+  ]
+}

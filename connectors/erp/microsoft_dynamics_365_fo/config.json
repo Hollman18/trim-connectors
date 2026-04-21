@@ -1,0 +1,38 @@
+{
+  "connector_id": "microsoft_dynamics_365_fo",
+  "auth_type": "oauth2",
+  "timeout_seconds": 30,
+  "required_fields": [
+    "tenant_id",
+    "client_id",
+    "client_secret",
+    "resource_url"
+  ],
+  "optional_fields": [
+    "base_url",
+    "scope",
+    "authority_host",
+    "verify_tls",
+    "timeout_seconds",
+    "max_retries",
+    "page_size",
+    "max_pages",
+    "cross_company",
+    "metadata_path",
+    "service_root_path",
+    "user_agent",
+    "dry_run"
+  ],
+  "defaults": {
+    "authority_host": "https://login.microsoftonline.com",
+    "scope": "{resource_url}/.default",
+    "verify_tls": true,
+    "timeout_seconds": 30,
+    "max_retries": 3,
+    "page_size": 1000,
+    "max_pages": 10,
+    "metadata_path": "/Metadata/DataEntities",
+    "service_root_path": "/data",
+    "user_agent": "trim-d365fo-connector/1.0"
+  }
+}

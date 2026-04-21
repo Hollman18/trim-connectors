@@ -1,0 +1,58 @@
+{
+  "connector_id": "osisoft_pi",
+  "category": "scada",
+  "runtime": "python",
+  "entrypoint": "connectors.scada.osisoft_pi.connector:OsisoftPiConnector",
+  "status": "implemented-locally-hardened",
+  "priority": 3,
+  "auth_type": "credentials",
+  "recommended_library": "requests (+ optional requests-kerberos/requests-ntlm for integrated auth)",
+  "license_status": "approved-with-caveat",
+  "compatibility_status": "local_validated_remote_pending",
+  "network_requirements": [
+    "HTTPS/HTTP access to PI Web API (typically IIS-hosted /piwebapi)",
+    "Reachability to PI Data Archive / AF through the PI Web API layer"
+  ],
+  "sdk_requirements": [
+    "requests",
+    "optional: requests-kerberos for Kerberos/Negotiate auth",
+    "optional: requests-ntlm for NTLM auth"
+  ],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "pi_web_api_system_health",
+    "dataserver_discovery",
+    "afserver_discovery",
+    "pi_point_path_resolution",
+    "af_attribute_path_resolution",
+    "current_value_reads",
+    "recorded_history_reads",
+    "streamset_multi_read",
+    "partial_results",
+    "dry_run_request_preview",
+    "basic_auth",
+    "bearer_token",
+    "cookie_auth",
+    "kerberos_optional",
+    "ntlm_optional",
+    "retry_on_transient_errors",
+    "structured_http_error_mapping"
+  ],
+  "domains": [
+    "raw",
+    "production",
+    "maintenance",
+    "quality",
+    "energy"
+  ],
+  "notes": [
+    "Implements OSIsoft PI / AVEVA PI integration through PI Web API over HTTP/JSON rather than proprietary native SDK coupling.",
+    "Supports current and recorded reads, PI Point and AF Attribute path resolution, server discovery, dry-run previews and partial result handling.",
+    "Optional integrated auth paths (Kerberos/NTLM) are intentionally left as environment-dependent extensions on top of the HTTP implementation.",
+    "The only expected remaining gap is validation against a real PI Web API environment with real credentials, AF/PI content and target infrastructure specifics.",
+    "Compliance caveat: optional integrated-auth paths (Kerberos/NTLM) and PI deployment specifics introduce environment-sensitive packaging and auth assumptions; keep approved-with-caveat rather than treating deployment as frictionless HTTP-only."
+  ]
+}

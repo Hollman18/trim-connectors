@@ -1,0 +1,45 @@
+{
+  "connector_id": "kepware_opc_server",
+  "category": "scada",
+  "runtime": "python",
+  "entrypoint": "connectors.scada.kepware_opc_server.connector:KepwareOpcServerConnector",
+  "status": "implemented-v2",
+  "priority": 3,
+  "auth_type": "credentials",
+  "recommended_library": "asyncua",
+  "license_status": "approved",
+  "compatibility_status": "local_validated_remote_pending",
+  "network_requirements": [
+    "TCP to Kepware OPC UA endpoint (commonly opc.tcp://HOST:49320)",
+    "Reachable OPC UA security/certificate chain when secure endpoints are enabled"
+  ],
+  "sdk_requirements": [
+    "Python package asyncua"
+  ],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "opcua_northbound",
+    "node_reads",
+    "browse_discovery",
+    "security_mode_policy",
+    "profiles",
+    "partial_results",
+    "dry_run",
+    "retry_backoff"
+  ],
+  "domains": [
+    "raw",
+    "production",
+    "maintenance",
+    "energy",
+    "quality"
+  ],
+  "notes": [
+    "This connector targets Kepware KEPServerEX via its OPC UA server exposure, not OPC DA or individual southbound device protocols.",
+    "Optional Kepware administrative/web APIs are not implemented as the primary data path here.",
+    "Only real-environment validation remains pending: live endpoint reachability, real node ids, real credentials, and real certificates."
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "connector_id": "postgresql",
+  "category": "databases",
+  "runtime": "python",
+  "entrypoint": "connectors.databases.postgresql.connector:PostgreSQLConnector",
+  "status": "implemented-v2-hardened",
+  "priority": 1,
+  "auth_type": "credentials",
+  "recommended_library": "psycopg",
+  "license_status": "approved",
+  "compatibility_status": "high",
+  "network_requirements": [
+    "tcp/5432"
+  ],
+  "sdk_requirements": [
+    "psycopg"
+  ],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover"
+  ],
+  "domains": [
+    "raw",
+    "production",
+    "maintenance",
+    "quality",
+    "energy"
+  ],
+  "notes": [
+    "Read-only guardrails enabled by default.",
+    "Supports parameterized SQL and structured SELECT reads.",
+    "Supports TLS options and statement timeout configuration.",
+    "Discovery uses information_schema and excludes pg_catalog/information_schema internals.",
+    "Blocks high-risk server-side file/system/network/control functions even on read paths.",
+    "Rejects raw SQL comments, SELECT INTO and locking clauses in hardened mode.",
+    "Validates search_path and enforces sslcert/sslkey pairing for safer enterprise configuration.",
+    "If PgBouncer or session-pooling middleware is used, set prepare_threshold to null or compatible value explicitly."
+  ]
+}

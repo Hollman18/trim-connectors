@@ -1,0 +1,48 @@
+{
+  "connector_id": "omron_fins",
+  "category": "ot",
+  "runtime": "python",
+  "entrypoint": "connectors.ot.omron_fins.connector:OmronFinsConnector",
+  "status": "implemented-v2-hardened",
+  "priority": 2,
+  "auth_type": "ip_port",
+  "recommended_library": "fins",
+  "license_status": "approved",
+  "compatibility_status": "probable",
+  "network_requirements": [
+    "udp/9600 or tcp/9600 to reachable Omron PLC or gateway"
+  ],
+  "sdk_requirements": [],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "udp_transport",
+    "tcp_transport",
+    "destination_source_node_config",
+    "typed_decode",
+    "single_point_reads",
+    "points_batch_reads",
+    "profiles",
+    "contiguous_point_grouping",
+    "scale_offset_unit",
+    "dry_run",
+    "structured_config_validation",
+    "retry_on_transient_errors",
+    "reconnect_on_read_failure"
+  ],
+  "domains": [
+    "raw",
+    "production",
+    "energy",
+    "quality",
+    "maintenance"
+  ],
+  "notes": [
+    "Implements Omron FINS with honest scope for known-memory-area reads rather than symbolic tag browsing or project import flows.",
+    "Supports both FINS/UDP and FINS/TCP at connector level, with configurable source/destination node addressing and practical typed decode for OT reads.",
+    "Discovery is intentionally capability-oriented and does not pretend to browse symbolic PLC structures.",
+    "Remaining real-world uncertainty is limited to actual PLC reachability, node settings, address maps, model-specific memory areas and live validation of the Python FINS runtime package."
+  ]
+}

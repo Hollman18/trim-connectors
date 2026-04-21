@@ -1,0 +1,32 @@
+{
+  "connector_id": "aws_iot_core",
+  "auth_type": "credentials",
+  "timeout_seconds": 10,
+  "required_fields": [
+    "region"
+  ],
+  "optional_fields": [
+    "host",
+    "endpoint",
+    "endpoint_type",
+    "profile",
+    "aws_access_key_id",
+    "aws_secret_access_key",
+    "aws_session_token",
+    "thing_name",
+    "shadow_name",
+    "connect_check",
+    "connect_timeout_seconds",
+    "read_timeout_seconds",
+    "max_retries",
+    "discover_max_results",
+    "include_groups_in_discover",
+    "include_named_shadows_in_discover",
+    "dry_run"
+  ],
+  "notes": [
+    "host/endpoint is optional; when omitted the connector resolves the AWS IoT data endpoint via DescribeEndpoint using endpoint_type=iot:Data-ATS by default.",
+    "Authentication supports AWS default credential chain, explicit access keys, or AWS profile.",
+    "read supports thing_shadow, named_shadow, thing, and thing_group operations."
+  ]
+}

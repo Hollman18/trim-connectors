@@ -1,0 +1,54 @@
+{
+  "connector_id": "beckhoff_ads",
+  "category": "plc",
+  "runtime": "python",
+  "entrypoint": "connectors.plc.beckhoff_ads.connector:BeckhoffAdsConnector",
+  "status": "implemented-locally-hardened",
+  "priority": 2,
+  "auth_type": "credentials",
+  "recommended_library": "pyads",
+  "license_status": "approved",
+  "compatibility_status": "guarded",
+  "network_requirements": [
+    "Beckhoff ADS/TwinCAT router reachability to the target host",
+    "target AMS Net ID",
+    "target AMS port, commonly 851 for TwinCAT 3 PLC1",
+    "ADS routes configured in both directions"
+  ],
+  "sdk_requirements": [
+    "pyads"
+  ],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "dry_run",
+    "ads_symbol_read",
+    "ads_raw_read",
+    "state_inspection",
+    "device_info_inspection",
+    "get_all_symbols_discovery",
+    "offline_symbol_catalog",
+    "route_helper_config",
+    "local_ams_net_id_configuration",
+    "remote_route_bootstrap_inputs",
+    "profiles",
+    "partial_results",
+    "retry_backoff",
+    "structured_error_mapping",
+    "sanitized_logging"
+  ],
+  "domains": [
+    "raw",
+    "plc",
+    "production",
+    "maintenance"
+  ],
+  "notes": [
+    "This connector chooses Beckhoff ADS through pyads as the realistic integration surface for TwinCAT in this Python repo.",
+    "Local implementation covers session setup, config validation, route-helper orchestration, symbol/raw reads, discovery and unit tests.",
+    "Real maturity still depends on a reachable Beckhoff/TwinCAT runtime, real AMS Net IDs, valid routes and real symbols/datatype definitions.",
+    "Write operations, notifications and broader TwinCAT engineering/project semantics are intentionally not claimed here."
+  ]
+}

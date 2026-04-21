@@ -1,0 +1,58 @@
+{
+  "connector_id": "mysql_mariadb",
+  "auth_type": "credentials",
+  "timeout_seconds": 10,
+  "required_fields": [
+    "host",
+    "user",
+    "password"
+  ],
+  "optional_fields": [
+    "port",
+    "username",
+    "database",
+    "dbname",
+    "db",
+    "connect_timeout",
+    "read_timeout",
+    "write_timeout",
+    "charset",
+    "collation",
+    "autocommit",
+    "readonly",
+    "ssl_disabled",
+    "ssl_verify_cert",
+    "ssl_verify_identity",
+    "ssl_ca",
+    "ssl_cert",
+    "ssl_key",
+    "ssl_cipher",
+    "tls_versions",
+    "auth_plugin_map",
+    "server_public_key",
+    "program_name",
+    "discover_limit",
+    "exclude_schemas",
+    "dry_run"
+  ],
+  "defaults": {
+    "port": 3306,
+    "connect_timeout": 10,
+    "read_timeout": 30,
+    "write_timeout": 30,
+    "charset": "utf8mb4",
+    "autocommit": true,
+    "readonly": true,
+    "ssl_disabled": false,
+    "ssl_verify_cert": false,
+    "ssl_verify_identity": false,
+    "program_name": "trim-mysql-mariadb-connector",
+    "discover_limit": 100,
+    "exclude_schemas": [
+      "information_schema",
+      "mysql",
+      "performance_schema",
+      "sys"
+    ]
+  }
+}

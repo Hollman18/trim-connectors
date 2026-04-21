@@ -1,0 +1,50 @@
+{
+  "connector_id": "canbus_canopen",
+  "category": "ot",
+  "runtime": "python",
+  "entrypoint": "connectors.ot.canbus_canopen.connector:CanbusCanopenConnector",
+  "status": "implemented-v2-hardened",
+  "priority": 3,
+  "auth_type": "linked",
+  "recommended_library": "python-can (+ optional canopen for CANopen scan/SDO)",
+  "license_status": "approved-with-caveat",
+  "compatibility_status": "probable",
+  "network_requirements": [
+    "Linux SocketCAN interface such as can0/vcan0 for the preferred deployment path, or another python-can-supported backend",
+    "Correct physical bitrate / CAN FD capability / bus termination handled in the target environment",
+    "For CANopen scan/SDO: live CANopen nodes and optional EDS/object dictionary when semantic reads are required"
+  ],
+  "sdk_requirements": [
+    "python-can",
+    "canopen (optional, only for CANopen scan/SDO)"
+  ],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "dry_run",
+    "socketcan",
+    "virtual_bus",
+    "raw_can_frames",
+    "can_id_filters",
+    "retry_backoff",
+    "structured_logging",
+    "reconnect_after_transient_read_failure",
+    "canopen_node_scan",
+    "canopen_sdo_read",
+    "profile_based_reads"
+  ],
+  "domains": [
+    "raw",
+    "production",
+    "maintenance",
+    "energy"
+  ],
+  "notes": [
+    "Preferred runtime path is python-can on Linux using SocketCAN; local deterministic tests can use the python-can virtual backend.",
+    "This connector does not claim semantic decoding of arbitrary CAN frames without a DBC/vendor frame map.",
+    "CANopen support is intentionally limited to realistic local capabilities: node scan and SDO reads of already-known indexes; full device behaviour still depends on real nodes, real object dictionaries and real bus conditions.",
+    "Compliance caveat: deployment posture depends on CAN adapter/runtime combinations and optional CANopen stack usage, so treat as approved-with-caveat until hardware/runtime guidance is fully standardized."
+  ]
+}

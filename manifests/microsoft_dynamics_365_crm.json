@@ -1,0 +1,49 @@
+{
+  "connector_id": "microsoft_dynamics_365_crm",
+  "category": "crm",
+  "runtime": "python",
+  "entrypoint": "connectors.crm.microsoft_dynamics_365_crm.connector:Dynamics365CRMConnector",
+  "status": "implemented-v2-hardened",
+  "priority": 1,
+  "auth_type": "oauth2",
+  "recommended_library": "requests+msal",
+  "license_status": "approved",
+  "compatibility_status": "high",
+  "network_requirements": [
+    "https/443"
+  ],
+  "sdk_requirements": [
+    "msal",
+    "requests"
+  ],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "dataverse_web_api",
+    "oauth2_confidential_client",
+    "entra_id_application_auth",
+    "whoami_test",
+    "entity_definitions_discovery",
+    "attribute_discovery",
+    "odata_query_options",
+    "odata_nextlink_pagination",
+    "page_size_preference",
+    "dry_run",
+    "structured_http_error_mapping",
+    "retry_on_transient_errors",
+    "metadata_driven_discovery"
+  ],
+  "domains": [
+    "raw",
+    "commercial",
+    "service"
+  ],
+  "notes": [
+    "Implementation targets Microsoft Dataverse Web API over HTTPS using OAuth2 confidential-client flows against Microsoft Entra ID.",
+    "Supports connect/test/read/discover, WhoAmI validation, metadata discovery with EntityDefinitions and Attributes, OData query options and paginated reads.",
+    "Local implementation is hardened and unit-tested; final validation still depends on a real Dataverse tenant, real app registration, granted scopes and actual entity permissions.",
+    "Read operations typically use EntitySetName values such as accounts, while metadata discovery uses LogicalName values such as account."
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "connector_id": "mysql_mariadb",
+  "category": "databases",
+  "runtime": "python",
+  "entrypoint": "connectors.databases.mysql_mariadb.connector:MysqlMariadbConnector",
+  "status": "implemented-v2-hardened",
+  "priority": 2,
+  "auth_type": "credentials",
+  "recommended_library": "PyMySQL",
+  "license_status": "approved",
+  "compatibility_status": "medium-high",
+  "network_requirements": [
+    "tcp/3306"
+  ],
+  "sdk_requirements": [
+    "PyMySQL"
+  ],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover"
+  ],
+  "domains": [
+    "raw",
+    "production",
+    "maintenance",
+    "quality",
+    "energy"
+  ],
+  "notes": [
+    "Read-only guardrails enabled by default.",
+    "Supports parameterized SQL and structured SELECT reads.",
+    "Uses PyMySQL for local/native Python connectivity to MySQL and many MariaDB deployments.",
+    "Supports TLS parameters including CA/cert/key, hostname verification and tls_versions when exposed by the driver/runtime.",
+    "Discovery uses information_schema and excludes system schemas by default.",
+    "Rejects raw SQL comments, multi-statement batches, export clauses, locking clauses and high-risk file/locking functions.",
+    "Custom init_command is intentionally blocked in hardened mode to avoid unsafe session mutation.",
+    "Real compatibility with auth plugins, proxies, managed services and MariaDB-specific features still requires environment validation."
+  ]
+}

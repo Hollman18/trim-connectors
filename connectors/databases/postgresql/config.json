@@ -1,0 +1,46 @@
+{
+  "connector_id": "postgresql",
+  "auth_type": "credentials",
+  "timeout_seconds": 10,
+  "required_fields": [
+    "host",
+    "dbname",
+    "user",
+    "password"
+  ],
+  "optional_fields": [
+    "port",
+    "dsn",
+    "connect_timeout",
+    "statement_timeout_ms",
+    "application_name",
+    "sslmode",
+    "sslrootcert",
+    "sslcert",
+    "sslkey",
+    "sslcrl",
+    "search_path",
+    "keepalives",
+    "keepalives_idle",
+    "keepalives_interval",
+    "keepalives_count",
+    "target_session_attrs",
+    "channel_binding",
+    "readonly",
+    "autocommit",
+    "prepare_threshold",
+    "discover_limit",
+    "dry_run"
+  ],
+  "defaults": {
+    "port": 5432,
+    "connect_timeout": 10,
+    "statement_timeout_ms": 30000,
+    "application_name": "trim-postgresql-connector",
+    "sslmode": "prefer",
+    "readonly": true,
+    "autocommit": true,
+    "prepare_threshold": null,
+    "discover_limit": 100
+  }
+}

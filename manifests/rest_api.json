@@ -1,0 +1,47 @@
+{
+  "connector_id": "rest_api",
+  "category": "integrations",
+  "runtime": "python",
+  "entrypoint": "connectors.integrations.rest_api.connector:RESTAPIConnector",
+  "status": "implemented-v2",
+  "priority": 1,
+  "auth_type": "apikey",
+  "recommended_library": "requests",
+  "license_status": "approved",
+  "compatibility_status": "high",
+  "network_requirements": [
+    "https/443"
+  ],
+  "sdk_requirements": [],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "custom_headers",
+    "custom_methods",
+    "request_payloads",
+    "pagination",
+    "request_profiles",
+    "non_json_responses",
+    "oauth2_client_credentials",
+    "oauth2_basic_auth_token_exchange",
+    "basic_auth",
+    "bearer_token",
+    "query_api_key",
+    "response_header_capture",
+    "http_error_mapping",
+    "dry_run_request_preview",
+    "openapi_discovery_summary"
+  ],
+  "domains": [
+    "raw",
+    "integrations",
+    "events"
+  ],
+  "notes": [
+    "Generic enterprise REST connector with configurable auth, pagination and response normalization.",
+    "Local hardening completed for auth flows, payload validation, pagination strategies, dry-run previews and structured HTTP error handling.",
+    "Unit-tested locally; still requires validation against target real-world APIs before claiming field-tested or production-ready status."
+  ]
+}

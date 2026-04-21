@@ -1,0 +1,21 @@
+{
+  "connector_id": "odoo",
+  "auth_type": "credentials",
+  "timeout_seconds": 20,
+  "required_fields": [
+    "base_url",
+    "database",
+    "username",
+    "password"
+  ],
+  "optional_fields": [
+    "api_key",
+    "verify_tls",
+    "context",
+    "profiles",
+    "discover_models",
+    "discover_limit",
+    "max_retries",
+    "retry_total_time_budget_seconds"
+  ]
+}

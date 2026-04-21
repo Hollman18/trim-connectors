@@ -1,0 +1,59 @@
+{
+  "connector_id": "snowflake",
+  "auth_type": "credentials",
+  "timeout_seconds": 20,
+  "required_fields": [
+    "user"
+  ],
+  "conditional_requirements": [
+    "account or host",
+    "password or private_key_file or oauth token / browser-based auth as appropriate"
+  ],
+  "optional_fields": [
+    "host",
+    "port",
+    "password",
+    "database",
+    "schema",
+    "warehouse",
+    "role",
+    "authenticator",
+    "token",
+    "passcode",
+    "private_key_file",
+    "private_key_file_pwd",
+    "application",
+    "login_timeout",
+    "network_timeout",
+    "socket_timeout",
+    "session_parameters",
+    "timezone",
+    "paramstyle",
+    "validate_default_parameters",
+    "client_session_keep_alive",
+    "client_prefetch_threads",
+    "client_fetch_use_mp",
+    "arrow_number_to_decimal",
+    "ocsp_response_cache_filename",
+    "insecure_mode",
+    "discover_limit",
+    "discover_databases",
+    "dry_run"
+  ],
+  "defaults": {
+    "port": 443,
+    "application": "trim-snowflake-connector",
+    "authenticator": "snowflake",
+    "login_timeout": 20,
+    "network_timeout": 60,
+    "socket_timeout": 60,
+    "paramstyle": "pyformat",
+    "validate_default_parameters": true,
+    "client_session_keep_alive": false,
+    "client_prefetch_threads": 4,
+    "client_fetch_use_mp": false,
+    "arrow_number_to_decimal": false,
+    "insecure_mode": false,
+    "discover_limit": 100
+  }
+}

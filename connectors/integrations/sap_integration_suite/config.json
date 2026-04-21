@@ -1,0 +1,10 @@
+{
+  "connector_id": "sap_integration_suite",
+  "auth_type": "credentials",
+  "timeout_seconds": 10,
+  "required_fields": [
+    "host",
+    "username",
+    "password"
+  ]
+}

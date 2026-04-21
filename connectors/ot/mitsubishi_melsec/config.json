@@ -1,0 +1,26 @@
+{
+  "connector_id": "mitsubishi_melsec",
+  "auth_type": "ip_port",
+  "timeout_seconds": 10,
+  "required_fields": [
+    "host"
+  ],
+  "supported_transports": [
+    "tcp"
+  ],
+  "defaults": {
+    "frame_type": "3e",
+    "commtype": "binary",
+    "plctype": "Q",
+    "port": 1025,
+    "network": 0,
+    "pc": 255,
+    "dest_moduleio": 1023,
+    "dest_modulesta": 0,
+    "timer_sec": 5,
+    "byte_order": "little",
+    "word_swap": false,
+    "max_retries": 2,
+    "dry_run": false
+  }
+}

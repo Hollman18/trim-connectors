@@ -1,0 +1,74 @@
+{
+  "connector_id": "modbus_tcp",
+  "auth_type": "ip_port",
+  "timeout_seconds": 10,
+  "max_retries": 2,
+  "required_fields": [
+    "host"
+  ],
+  "optional_fields": {
+    "port": 502,
+    "unit": 1,
+    "vendor": "generic",
+    "source_type": "plc",
+    "timeout_seconds": 10,
+    "max_retries": 2,
+    "address_base": "zero",
+    "byte_order": "big",
+    "word_order": "big",
+    "dry_run": false,
+    "profiles": {}
+  },
+  "read_options": {
+    "supported_functions": [
+      "holding",
+      "input",
+      "coil",
+      "discrete"
+    ],
+    "supported_datatypes": [
+      "uint16",
+      "int16",
+      "uint32",
+      "int32",
+      "float32",
+      "uint64",
+      "int64",
+      "float64",
+      "string",
+      "bool"
+    ],
+    "address_min": 0,
+    "address_max": 65535,
+    "count_limits": {
+      "holding": 125,
+      "input": 125,
+      "coil": 2000,
+      "discrete": 2000
+    },
+    "query_modes": [
+      "single",
+      "points",
+      "profile"
+    ],
+    "engineering_controls": [
+      "scale",
+      "offset",
+      "engineering_unit",
+      "byte_order",
+      "word_order",
+      "string_encoding",
+      "string_strip",
+      "bitmask",
+      "flags"
+    ]
+  },
+  "operational_notes": [
+    "Client access must be serialized because pymodbus synchronous client is not thread-safe.",
+    "Modbus TCP has no native browse/register-map discovery; use vendor documentation or validated maps.",
+    "The connector attempts one reconnect path after a failed live read to tolerate stale sockets.",
+    "Profiles and points improve plant-readability but still depend on an externally validated register map.",
+    "String decoding requires explicit count because vendor maps differ in fixed-length text conventions.",
+    "Bitmask and flags apply to decoded numeric registers, not coil/discrete boolean reads."
+  ]
+}

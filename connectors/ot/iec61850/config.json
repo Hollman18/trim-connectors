@@ -1,0 +1,36 @@
+{
+  "connector_id": "iec61850",
+  "auth_type": "ip_port",
+  "timeout_seconds": 12,
+  "required_fields": [
+    "host"
+  ],
+  "optional_fields": [
+    "port",
+    "dry_run",
+    "ied_name",
+    "model_path",
+    "object_catalog_path",
+    "catalog_format",
+    "catalog_delimiter",
+    "catalog_case_sensitive",
+    "connect_timeout_seconds",
+    "request_timeout_seconds",
+    "max_retries",
+    "retry_total_time_budget_seconds",
+    "retry_base_delay_seconds",
+    "retry_backoff_multiplier",
+    "retry_max_delay_seconds",
+    "transport_security",
+    "local_ip_address",
+    "local_port",
+    "read_max_items",
+    "discover_max_items",
+    "discover_device_limit",
+    "discover_logical_node_limit",
+    "discover_data_object_limit",
+    "discover_dataset_limit",
+    "catalog_preview_limit",
+    "profiles"
+  ]
+}

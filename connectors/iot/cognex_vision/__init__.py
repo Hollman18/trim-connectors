@@ -1,0 +1,1 @@
+# cognex_vision package

@@ -1,0 +1,51 @@
+{
+  "connector_id": "ignition_tag_historian",
+  "category": "scada",
+  "runtime": "python",
+  "entrypoint": "connectors.scada.ignition_tag_historian.connector:IgnitionTagHistorianConnector",
+  "status": "implemented-locally-hardened",
+  "priority": 3,
+  "auth_type": "credentials",
+  "recommended_library": "requests",
+  "license_status": "approved",
+  "compatibility_status": "medium",
+  "network_requirements": [
+    "https/8043 or custom gateway port",
+    "http/8088 only if intentionally exposed without TLS",
+    "access to /StatusPing and the configured Web Dev/custom HTTP historian endpoints"
+  ],
+  "sdk_requirements": [],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "dry_run",
+    "webdev_http_endpoints",
+    "custom_http_endpoints",
+    "basic_auth",
+    "bearer_token",
+    "session_cookie",
+    "gateway_status_ping",
+    "current_tag_reads_via_webdev_wrapper",
+    "tag_browse_via_webdev_wrapper",
+    "tag_history_via_webdev_wrapper",
+    "historian_dataset_json_normalization",
+    "retry_backoff",
+    "structured_http_error_mapping",
+    "sanitized_request_preview"
+  ],
+  "domains": [
+    "raw",
+    "production",
+    "maintenance",
+    "quality",
+    "energy"
+  ],
+  "notes": [
+    "Implements Ignition historian access as an HTTP client to Web Dev or another custom gateway endpoint, not as a direct caller of internal system.tag scripting functions.",
+    "Supports current reads, browse-assisted discovery and tag history wrappers that serialize queryTagHistory output into JSON.",
+    "Historian payloads may be returned as already-normalized arrays or as dataset-style columns+rows JSON; both are covered locally.",
+    "Remaining validation debt is environmental only: real gateway, real auth, real project/resources, real historian provider configuration and real tags."
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "connector_id": "servicenow",
+  "auth_type": "oauth2",
+  "runtime": "python",
+  "recommended_library": "requests",
+  "timeout_seconds": 30,
+  "max_retries": 3,
+  "default_limit": 100,
+  "max_pages": 10,
+  "auth_modes_supported": [
+    "basic",
+    "access_token",
+    "oauth_password",
+    "oauth_refresh",
+    "oauth_client_credentials"
+  ],
+  "required_fields_by_auth_mode": {
+    "basic": [
+      "base_url",
+      "username",
+      "password"
+    ],
+    "access_token": [
+      "base_url",
+      "access_token"
+    ],
+    "oauth_password": [
+      "base_url",
+      "client_id",
+      "client_secret",
+      "username",
+      "password"
+    ],
+    "oauth_refresh": [
+      "base_url",
+      "client_id",
+      "client_secret",
+      "refresh_token"
+    ],
+    "oauth_client_credentials": [
+      "base_url",
+      "client_id",
+      "client_secret"
+    ]
+  },
+  "optional_fields": [
+    "token_url",
+    "scope",
+    "verify_tls",
+    "headers",
+    "profiles",
+    "default_table",
+    "test_table",
+    "discover_tables",
+    "discover_table_limit",
+    "discover_table_query",
+    "discover_dictionary_limit",
+    "default_display_value",
+    "connect_preflight",
+    "retry_base_delay_seconds",
+    "retry_backoff_multiplier",
+    "retry_max_delay_seconds",
+    "retry_total_time_budget_seconds"
+  ],
+  "notes": [
+    "Connector is read-only locally and targets ServiceNow REST Table API.",
+    "Discover uses sys_db_object and sys_dictionary metadata tables when the integration user can read them.",
+    "Real validation still requires a reachable ServiceNow instance, real credentials/tokens, correct ACLs/roles, and tenant-specific tables/fields."
+  ]
+}

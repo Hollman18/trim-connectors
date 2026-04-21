@@ -1,0 +1,28 @@
+{
+  "connector_id": "sap_pm",
+  "category": "cmms",
+  "runtime": "python",
+  "entrypoint": "connectors.cmms.sap_pm.connector:SapPmConnector",
+  "status": "skeleton",
+  "priority": 3,
+  "auth_type": "credentials",
+  "recommended_library": "pyrfc",
+  "license_status": "approved-with-caveat",
+  "compatibility_status": "unknown",
+  "network_requirements": [],
+  "sdk_requirements": [],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover"
+  ],
+  "domains": [
+    "raw"
+  ],
+  "notes": [
+    "This manifest remains a modeled skeleton and is not yet an implemented connector in the active registry.",
+    "The recommended path likely depends on SAP-specific runtime/licensing constraints such as RFC/SDK availability, which is why the license is marked approved-with-caveat rather than fully clean.",
+    "Before activation, scope and runtime should be narrowed to a concrete northbound surface rather than implying full SAP PM coverage."
+  ]
+}

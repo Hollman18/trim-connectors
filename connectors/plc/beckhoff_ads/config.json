@@ -1,0 +1,84 @@
+{
+  "connector_id": "beckhoff_ads",
+  "auth_type": "credentials",
+  "runtime": "python",
+  "transport": "ads",
+  "timeout_seconds": 10,
+  "required_fields": [
+    "host",
+    "ams_net_id"
+  ],
+  "optional_fields": [
+    "ams_port",
+    "timeout_seconds",
+    "connect_timeout_seconds",
+    "read_timeout_seconds",
+    "max_retries",
+    "retry_total_time_budget_seconds",
+    "retry_base_delay_seconds",
+    "retry_backoff_multiplier",
+    "retry_max_delay_seconds",
+    "preflight_on_connect",
+    "dry_run",
+    "set_local_ams_net_id",
+    "local_ams_net_id",
+    "ensure_local_route",
+    "ensure_remote_route",
+    "local_hostname",
+    "route_name",
+    "route_username",
+    "route_password",
+    "username",
+    "password",
+    "symbol_catalog_path",
+    "dictionary_path",
+    "catalog_format",
+    "catalog_delimiter",
+    "catalog_case_sensitive",
+    "catalog_preview_limit",
+    "discover_symbol_limit",
+    "symbol_fetch_limit",
+    "discover_query",
+    "profiles"
+  ],
+  "operations": {
+    "connect": {
+      "preflight": [
+        "pyads.Connection.open()",
+        "read_state() when available",
+        "read_device_info() when available"
+      ]
+    },
+    "test": {
+      "checks": [
+        "ADS state",
+        "device info",
+        "symbol count via get_all_symbols() when available"
+      ]
+    },
+    "read": {
+      "targets": [
+        "symbol",
+        "symbols[]"
+      ]
+    },
+    "raw": {
+      "targets": [
+        "index_group",
+        "index_offset",
+        "plc_datatype"
+      ]
+    },
+    "discover": {
+      "sources": [
+        "get_all_symbols()",
+        "offline symbol catalog"
+      ]
+    }
+  },
+  "notes": [
+    "ADS requires real route configuration in both directions between the client and the Beckhoff/TwinCAT target.",
+    "AMS port 851 is the common TwinCAT 3 PLC1 logical port; the underlying transport still depends on the ADS router/runtime.",
+    "Local implementation is complete for config shaping, route-helper orchestration, symbol/raw read shaping, discovery, dry-run and tests; real validation still requires a Beckhoff runtime."
+  ]
+}

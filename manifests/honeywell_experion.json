@@ -1,0 +1,49 @@
+{
+  "connector_id": "honeywell_experion",
+  "category": "plc",
+  "runtime": "python",
+  "entrypoint": "connectors.plc.honeywell_experion.connector:HoneywellExperionConnector",
+  "status": "implemented-locally-hardened",
+  "priority": 2,
+  "auth_type": "credentials",
+  "recommended_library": "asyncua",
+  "license_status": "approved",
+  "compatibility_status": "local_validated_remote_pending",
+  "network_requirements": [
+    "TCP to the Honeywell Experion OPC UA endpoint (typically opc.tcp://HOST:4840 unless the deployment uses a different port)",
+    "Reachable certificate/trust chain when secure OPC UA endpoints are enabled"
+  ],
+  "sdk_requirements": [
+    "Python package asyncua"
+  ],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "dry_run",
+    "username_password_auth",
+    "opcua_security_modes",
+    "certificate_auth_optional",
+    "point_name_aliases",
+    "profiles",
+    "partial_results",
+    "reconnect_on_transient_failure",
+    "discover_depth_limits",
+    "discover_node_limits",
+    "sanitized_logging"
+  ],
+  "domains": [
+    "raw",
+    "production",
+    "maintenance",
+    "energy",
+    "quality"
+  ],
+  "notes": [
+    "Implemented as a specialized Honeywell-facing OPC UA connector because standard OPC UA is the most realistic northbound integration path that can be completed locally in this repo.",
+    "Scope is intentionally limited to Experion deployments that expose a standard OPC UA endpoint; this does not claim support for every proprietary Honeywell interface.",
+    "Historian-native APIs, alarms/events, writes/commands, deployment-specific namespace mapping and real credential validation remain outside the local implementation boundary.",
+    "Only real-environment validation remains pending: live endpoint reachability, credentials, certificates and actual point/node mapping."
+  ]
+}

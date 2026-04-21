@@ -1,0 +1,49 @@
+{
+  "connector_id": "bacnet",
+  "category": "ot",
+  "runtime": "python",
+  "entrypoint": "connectors.ot.bacnet.connector:BacnetConnector",
+  "status": "implemented-locally",
+  "priority": 3,
+  "auth_type": "ip_port",
+  "recommended_library": "bacpypes3",
+  "license_status": "approved-with-caveat",
+  "compatibility_status": "local_validated_remote_pending",
+  "network_requirements": [
+    "UDP reachability to BACnet/IP devices, routers or BBMD-visible network segments",
+    "BACnet/IP port access (typically 47808/0xBAC0 unless deployment-specific)",
+    "Broadcast or routed/unicast discovery path depending on plant topology"
+  ],
+  "sdk_requirements": [
+    "bacpypes3"
+  ],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "bacnet_ip",
+    "who_is_discovery",
+    "read_property",
+    "device_property_defaulting",
+    "discover_device_enrichment",
+    "profiles",
+    "dry_run",
+    "partial_results",
+    "retry_backoff",
+    "structured_config_validation"
+  ],
+  "domains": [
+    "raw",
+    "production",
+    "maintenance",
+    "energy",
+    "quality"
+  ],
+  "notes": [
+    "Implements BACnet/IP discovery and generic property reads with an explicit scope limited to BACnet/IP rather than claiming all BACnet transports/services.",
+    "The remaining expected debt is limited to real BACnet/IP network reachability, real device IDs/objects/properties and real segmentation/firewall behavior.",
+    "The live adapter is dependency-gated on bacpypes3 and unit-tested locally through fake BACnet clients to validate connector logic without plant hardware.",
+    "Compliance caveat: deployment posture depends on bacpypes3 runtime maturity and BACnet environment specifics; keep approved-with-caveat until installation and field-compatibility guidance are more standardized."
+  ]
+}

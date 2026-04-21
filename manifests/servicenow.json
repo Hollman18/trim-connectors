@@ -1,0 +1,45 @@
+{
+  "connector_id": "servicenow",
+  "category": "cmms",
+  "runtime": "python",
+  "entrypoint": "connectors.cmms.servicenow.connector:ServiceNowConnector",
+  "status": "implemented-v2-hardened",
+  "priority": 2,
+  "auth_type": "oauth2",
+  "recommended_library": "requests",
+  "license_status": "approved",
+  "compatibility_status": "probable",
+  "network_requirements": [
+    "https/443"
+  ],
+  "sdk_requirements": [],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "table_api_reads",
+    "record_by_sys_id",
+    "metadata_discovery",
+    "oauth_password",
+    "oauth_refresh",
+    "oauth_client_credentials",
+    "basic_auth",
+    "bearer_token",
+    "pagination",
+    "dry_run",
+    "structured_http_error_mapping",
+    "retry_backoff"
+  ],
+  "domains": [
+    "raw",
+    "service",
+    "maintenance",
+    "assets"
+  ],
+  "notes": [
+    "Read-only local implementation over ServiceNow REST Table API.",
+    "Supports basic auth, bearer token, and OAuth token exchange flows configured against the target instance.",
+    "Real validation still depends on tenant-specific ACLs/roles, tables, fields, and credentials."
+  ]
+}

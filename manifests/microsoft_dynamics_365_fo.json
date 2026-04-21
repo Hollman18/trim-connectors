@@ -1,0 +1,49 @@
+{
+  "connector_id": "microsoft_dynamics_365_fo",
+  "category": "erp",
+  "runtime": "python",
+  "entrypoint": "connectors.erp.microsoft_dynamics_365_fo.connector:MicrosoftDynamics365FoConnector",
+  "status": "implemented-locally-hardened",
+  "priority": 2,
+  "auth_type": "oauth2",
+  "recommended_library": "requests+msal",
+  "license_status": "approved",
+  "compatibility_status": "local_validated",
+  "network_requirements": [
+    "HTTPS access to https://login.microsoftonline.com/{tenant_id}",
+    "HTTPS access to {resource_url}/data",
+    "HTTPS access to {resource_url}/Metadata/DataEntities"
+  ],
+  "sdk_requirements": [
+    "msal",
+    "requests"
+  ],
+  "supports": [
+    "connect",
+    "test",
+    "read",
+    "discover",
+    "odata_entity_reads",
+    "metadata_entity_discovery",
+    "oauth2_client_credentials",
+    "cross_company",
+    "company_scoping",
+    "pagination",
+    "dry_run",
+    "structured_http_error_mapping",
+    "retry_backoff"
+  ],
+  "domains": [
+    "raw",
+    "production",
+    "maintenance",
+    "quality",
+    "traceability"
+  ],
+  "notes": [
+    "Uses Microsoft Entra ID OAuth2 client credentials against the Finance & Operations environment URL as audience/scope root.",
+    "Read path targets Finance & Operations OData service root /data with support for $select, $filter, $orderby, $expand, $top, $skip, $count, company and cross-company query options.",
+    "Discovery combines the OData service document and REST metadata endpoint /Metadata/DataEntities when available.",
+    "Remaining unknowns require a real tenant, app registration, environment registration in System administration > Setup > Microsoft Entra applications, and entity-level permission validation."
+  ]
+}
