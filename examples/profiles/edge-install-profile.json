@@ -1,0 +1,10 @@
+{
+  "profile": "edge-install",
+  "mode": "edge",
+  "install_type": "remote-node",
+  "checks": [
+    "base_dir_defined",
+    "runtime_mode_defined",
+    "http_binding_defined"
+  ]
+}

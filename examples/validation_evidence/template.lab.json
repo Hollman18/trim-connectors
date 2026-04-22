@@ -1,0 +1,11 @@
+{
+  "connector_id": "opcua",
+  "environment": "lab",
+  "status": "not_promoted",
+  "evidence": [
+    {
+      "type": "smoke-test",
+      "result": "passed"
+    }
+  ]
+}

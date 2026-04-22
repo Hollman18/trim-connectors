@@ -1,0 +1,9 @@
+{
+  "connector_id": "odoo",
+  "profile": "basic-read",
+  "model": "res.partner",
+  "fields": [
+    "id",
+    "name"
+  ]
+}

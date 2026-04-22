@@ -1,0 +1,8 @@
+{
+  "connector_id": "rest_api",
+  "base_url": "https://api.example.com",
+  "auth": {
+    "type": "bearer",
+    "token": "<SECRET>"
+  }
+}

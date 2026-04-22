@@ -1,0 +1,7 @@
+{
+  "connector_id": "opcua",
+  "operation": "discover",
+  "query": {
+    "max_nodes": 100
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "tenant_id": "tenant-example",
+  "connector_id": "rest_api",
+  "name": "edge-runtime-example",
+  "environment": "edge",
+  "auth_mode": "secret_ref",
+  "config": {
+    "base_url": "https://example.invalid/api"
+  }
+}

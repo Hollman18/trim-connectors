@@ -1,0 +1,9 @@
+{
+  "profile": "edge-node",
+  "mode": "edge",
+  "tenant_id": "tenant-example",
+  "site_id": "site-example",
+  "secret_refs": {
+    "auth_token": "secret://runtime/auth_token"
+  }
+}

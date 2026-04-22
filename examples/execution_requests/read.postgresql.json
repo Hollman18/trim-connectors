@@ -1,0 +1,7 @@
+{
+  "connector_id": "postgresql",
+  "operation": "read",
+  "query": {
+    "sql": "SELECT 1 AS ok"
+  }
+}
