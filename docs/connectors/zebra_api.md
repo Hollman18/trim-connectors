@@ -20,6 +20,9 @@ Zebra tiene múltiples líneas de producto y varias superficies posibles, pero n
   - `do` (safe subset)
   - `raw_command`
 - `discover`
+- `profiles` para consultas SGD repetibles
+- metadata de trazabilidad (`query_trace`, `preflight_summary`)
+- guardrail de `raw_command` contra multilinea por defecto y contenido de escritura/reset obvio
 
 ## Typical config
 ```json

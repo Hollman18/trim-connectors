@@ -1,5 +1,3 @@
-# Schema Reference
+# Moved
 
-All connectors must return the common schema defined in `core/schema.py`.
-Status must always be ok, partial, or error.
-Errors must be JSON and never crash the caller.
+This document moved to `docs/architecture/schema-reference.md`.

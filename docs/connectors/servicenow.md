@@ -32,6 +32,8 @@ This is more realistic for the repo than inventing a custom SDK dependency or pr
   - single record reads by `sys_id`
   - dictionary/field describe
   - table listing
+  - reusable `profiles` with per-call overrides
+  - runtime-facing metadata such as `request_url`, `record_count`, `pages_fetched`, `table`, `scope`
 - `discover`
   - preview of tables
   - optional per-table field previews

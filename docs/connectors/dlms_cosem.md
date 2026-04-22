@@ -58,6 +58,7 @@ This connector does **not** pretend to discover the correct business meaning of 
 What it can do:
 - expose supported transports and common DLMS objects
 - show configured profiles
+- expose session semantics and preflight summary metadata
 - optionally list association-view objects when live access is available
 
 What still needs real-world knowledge:

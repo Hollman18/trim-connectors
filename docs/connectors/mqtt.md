@@ -113,6 +113,17 @@ Ejemplo:
 - metadatos consistentes en lectura real y `dry_run`: `requested_max_messages`, `received_messages`, `filtered_out_messages` y `retained_skipped_messages`
 - manejo estructurado de payload JSON inválido cuando se fuerza `payload_mode=json`
 
+## Discover / preflight
+`discover()` en `mqtt` es deliberadamente **preflight/advisory**, no inventario del broker.
+
+Devuelve:
+- modo runtime (`offline`, `dry_run`, `live`)
+- resumen de conexión/transport/TLS/timeouts
+- campos de `query` soportados
+- recordatorio explícito de que MQTT no ofrece un catálogo autoritativo estándar de topics
+
+Úsalo para guiar lecturas reales y validar la forma runtime-facing antes de `read()`.
+
 ## Ejemplo de uso desde OpenClaw
 ```bash
 python3 scripts/test_connector.py --connector mqtt --dry-run

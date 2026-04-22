@@ -176,6 +176,8 @@ You can also pass a raw `group` if your integration uses a known object group ou
 It returns:
 - scope notes
 - transport/config summary
+- session semantics / addressing guidance
+- preflight summary metadata
 - supported point types
 - known profiles
 - dry-run preview records when applicable

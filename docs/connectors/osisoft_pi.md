@@ -145,10 +145,21 @@ This connector is built around the realistic northbound PI pattern:
 ```
 
 ## Discover behavior
-`discover()` always returns implementation notes and effective configuration. When live connectivity is available it also returns:
+`discover()` always returns implementation notes, capability/scope metadata, and effective configuration. When live connectivity is available it also returns:
 - `dataservers`
 - `assetservers`
 - optional `search` results if `discover_query` is configured
+
+## Runtime-facing output details
+`read()` records now include target trace fields such as:
+- `target`
+- `requested_target`
+- `resource_type`
+- `resolution_method`
+
+`read()` metadata also includes target summaries, resolved-target previews, and history-window metadata for recorded reads.
+`test()` includes endpoint check metadata for `/system`, `/dataservers`, and `/assetservers`.
+The connector treats omitted targets in multi-target streamset responses as partial failures instead of silently succeeding.
 
 ## Error handling
 The connector maps PI Web API conditions into the shared connector schema:

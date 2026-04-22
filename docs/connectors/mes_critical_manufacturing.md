@@ -104,6 +104,9 @@ Devuelve:
 - `429` → `rate_limit`
 - sanitización de headers/tokens/assertions en logs y dry-run previews
 - soporte `verify_tls`
+- preflight configurable en `connect()` contra service document / metadata / request custom
+- discover parcial con `root_error` por raíz cuando una falla sin perder los resultados sanos
+- metadata trazable de request (`operation`, `root`, `dataset`, `resource_path`)
 - límites de paginación y discover
 - `dry_run` con preview sanitizado del request
 

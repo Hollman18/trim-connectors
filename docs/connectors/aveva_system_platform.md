@@ -2,7 +2,7 @@
 
 - Category: scada
 - Runtime: python
-- Status: implemented-v2
+- Status: implemented-locally-hardened
 - Auth: credentials
 - Recommended library: asyncua
 - Covered transport: OPC UA
@@ -63,7 +63,7 @@ Rutas reales de integración que importan en AVEVA System Platform:
 Este conector cubre:
 - **AVEVA System Platform leído por OPC UA**
 - autenticación opcional por usuario/password cuando el endpoint la soporta
-- seguridad OPC UA básica (`security_mode`, `security_policy`, `certificate`, `private_key`)
+- seguridad OPC UA básica (`security_mode`, `security_policy`, `certificate`/`certificate_path`, `private_key`/`private_key_path`, `server_certificate_path` opcional)
 - `discover` por browse OPC UA
 - `read` por `node_id`, `node_ids`, `tag`, `tags`, `attribute_path`, `attribute_paths`
 - resolución de `attribute_path -> node_id` y `tag -> node_id` mediante catálogo CSV/JSON
@@ -148,8 +148,9 @@ Este conector **no** cubre:
   "endpoint": "opc.tcp://system-platform-gateway.local:4840",
   "security_mode": "sign",
   "security_policy": "Basic256Sha256",
-  "certificate": "/path/client-cert.der",
-  "private_key": "/path/client-key.pem"
+  "certificate_path": "/path/client-cert.der",
+  "private_key_path": "/path/client-key.pem",
+  "server_certificate_path": "/path/server.der"
 }
 ```
 
@@ -190,7 +191,7 @@ Lo único pendiente al final es validar contra un entorno real AVEVA System Plat
 - confirmar si el cliente necesita además un conector separado para Historian o GRAccess/engineering
 
 ## Estado final de madurez real
-**implemented-v2**
+**implemented-locally-hardened**
 
 Interpretación honesta:
 - sí: está implementado localmente con `connect/test/read/discover`, perfiles, retries, docs y tests

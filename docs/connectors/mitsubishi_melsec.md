@@ -53,6 +53,7 @@ Por eso, la mejor elección aquí es:
 - `scale`, `offset`, `engineering_unit`
 - `dry_run`
 - reconexión ante errores transitorios de lectura
+- metadata de sesión/addressing para trazabilidad runtime-facing
 - lectura de bit devices (`M`, `X`, `Y`, etc.)
 - lectura de bits dentro de word devices vía máscara, por ejemplo `D100.3`
 

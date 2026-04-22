@@ -46,9 +46,10 @@ Conector Trim para **Salesforce CRM** usando la **Salesforce REST API** de forma
 
 ### `read`
 - `query`: SOQL read-only con paginación por `nextRecordsUrl`
-- `sobject`: lectura de colección o registro
+- `sobject`: lectura de colección o registro, con drop de `attributes` por defecto para facilitar mapping runtime-facing
 - `describe`: global o por objeto
 - `limits`: visibilidad de límites REST
+- `profiles`: plantillas reutilizables para queries/sObjects/describe con overrides por llamada
 
 ### `discover`
 - preview de sObjects del org
@@ -109,6 +110,13 @@ PYTHONPATH=/root/trim-connectors python3 scripts/test_connector.py --connector s
 
 ## JSON esperado
 Devuelve el schema común con `connector`, `status`, `source`, `timestamp`, `data`, `elapsed_seconds`, `error`.
+
+Metadata runtime-facing útil:
+- `request_url`
+- `operation`
+- `record_count`
+- `pages_fetched`, `visited_urls`, `done`, `total_size` en queries
+- `object`, `record_id`, `scope` en lecturas `sobject`
 
 ## Errores comunes
 - `auth_error`: Connected App/secret/token inválido, user sin permiso, tenant equivocado

@@ -35,7 +35,7 @@ Conclusión: lo razonable para el catálogo es un cliente HTTP endurecido, no un
   - `cookie`
   - `custom_header`
   - `none`
-- preflight opcional (`connect_preflight`)
+- preflight opcional (`connect_preflight`) con captura de `request_url`, `status_code` y headers de trazabilidad si el tenant/proxy los devuelve
 - sanitización de secretos en logs
 
 ### read
@@ -45,22 +45,34 @@ Dos modos principales:
    - construye URLs sobre `/maximo/oslc/os/...` o `/maximo/api/os/...`
    - soporta `select`, `where`, `saved_query`, `page_size`, `page/pageno`, `max_pages`, `lean`
    - intenta paginar por `responseInfo.nextPage`, `next`, `Link: rel=next` o `pageno`
+   - infiere dominio `maintenance` para lecturas asset / work order / location / service-style sin exigir que el caller lo setee manualmente
 
 2. **`path`**
    - permite leer un path exacto relativo o absoluto
    - útil para tenants con rutas personalizadas o publicadas fuera de los defaults
+   - por defecto conserva dominio `raw`, salvo override explícito del caller
+
+Metadata runtime-facing añadida:
+- `request_url`, `resolved_url`, `record_count`, `pages_fetched`, `visited_urls`
+- `response_info` cuando Maximo lo devuelve
+- `identifier_fields` con pistas amigables para mapeo (`assetnum`, `wonum`, `location`, etc.)
+- `trace` con headers como `x-request-id`, `x-correlation-id` o `traceparent` si aparecen
+- `entity_hint` best-effort derivado del object structure/path
 
 ### test
 - en `dry_run` valida configuración y devuelve preview
 - en real:
   - usa `test_path` si fue configurado
   - si no, intenta una lectura mínima del object structure por defecto o `mxapiasset`
+- si hubo `connect_preflight`, expone también el bloque `preflight` en metadata para facilitar troubleshooting runtime
 
 ### discover
 - devuelve perfiles configurados
 - declara capacidades reales del conector
+- informa `configured_defaults` cuando todavía no hay conexión viva
 - consulta `discovery_paths` si están definidos
 - intenta muestrear `discover_object_structures`
+- agrega `trace` y `entity_hint` cuando puede
 - es **best-effort**, no inventario universal garantizado
 
 ## Config recomendada

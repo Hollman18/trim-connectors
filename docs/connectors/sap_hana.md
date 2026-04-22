@@ -31,8 +31,8 @@ Referencia pública comprobada localmente durante la investigación:
 - `read`: dos modos
   - SQL raw endurecido con parámetros posicionales o nombrados
   - select estructurado (`schema/table/columns/where/order_by/limit`)
-- `discover`: catálogo de tablas y vistas desde `SYS.TABLES/SYS.TABLE_COLUMNS` y `SYS.VIEWS/SYS.VIEW_COLUMNS`
-- `logging`: eventos `sap_hana.connect.start|ok|error`
+- `discover`: catálogo de tablas y vistas desde `SYS.TABLES/SYS.TABLE_COLUMNS` y `SYS.VIEWS/SYS.VIEW_COLUMNS`, con `discover_schemas` para acotar scope cuando los permisos de catálogo son parciales
+- `logging`: eventos `sap_hana.connect|read|test|discover.(start|ok|error)`
 - `retry`: reutiliza la política común del repo y clasifica errores transitorios/permanentes/auth
 - `docs`: configuración mínima, recomendada, límites reales y postura de seguridad
 - `manifest`: actualizado a estado coherente con soporte y notas reales
@@ -44,7 +44,7 @@ Referencia pública comprobada localmente durante la investigación:
 - rechaza múltiples sentencias
 - bloquea tokens de mutación/control (`INSERT`, `UPDATE`, `DELETE`, `DROP`, `ALTER`, `TRUNCATE`, `CREATE`, `GRANT`, `REVOKE`, `CALL`, `MERGE`, `UPSERT`, `IMPORT`, `EXPORT`, `BACKUP`, `RESTORE`, `COMMIT`, `ROLLBACK`, `SAVEPOINT`, `LOCK`, `SET SCHEMA`, `SET TRANSACTION`, `INTO`)
 - bloquea cláusulas de locking y patrones imperativos/dudosos (`FOR UPDATE`, `FOR SHARE LOCK`, `EXECUTE IMMEDIATE`, etc.)
-- el modo estructurado hace quoting de identificadores y binding de parámetros con `?`
+- el modo estructurado valida identificadores antes de quotearlos y hace binding de parámetros con `?`
 - no se prometen escrituras ni DDL
 
 ## Configuración mínima
@@ -67,6 +67,7 @@ Ver `connectors/databases/sap_hana/config.json`.
   "user": "TRIM_READER",
   "password": "env:HANA_PASSWORD",
   "current_schema": "PLANT",
+  "discover_schemas": ["PLANT"],
   "connect_timeout": 10,
   "communication_timeout": 30,
   "encrypt": true,

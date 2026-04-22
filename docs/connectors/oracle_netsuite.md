@@ -77,7 +77,7 @@ La firma se hace con **HMAC-SHA256**, alineado con la documentación actual de O
 Hace un request al `metadata-catalog` para validar que el conector realmente puede hablar con NetSuite.
 
 ### read
-Soporta dos modos:
+Soporta dos modos y devuelve metadata runtime-facing útil (`pages_fetched`, `record_count`, `page_summaries` y preview sanitizado del request efectivo):
 
 #### A) `mode=rest`
 - `path` o `endpoint`

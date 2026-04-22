@@ -190,3 +190,12 @@ No devuelve browse automático de variables porque eso sería engañoso para FIN
 Localmente queda en **implemented-v2-hardened**:
 - sí está implementado con validación, read paths, perfiles, retries, tests y docs
 - no debe llamarse `lab-tested` ni `field-tested` sin evidencia contra PLC o simulador real Omron
+
+
+## Metadata runtime-facing
+Las salidas de `read`, `test` y `discover` ahora exponen además:
+- `preflight_summary` con transport, nodos origen/destino, byte order y perfiles configurados
+- `profile_summaries` para entender perfiles disponibles sin inspeccionar config cruda
+- `query_trace` en lecturas single/points para ver área, banco, word ranges y agrupación efectiva
+
+Esto sirve para trazabilidad local y debugging del runtime. No equivale a browse simbólico ni a validación real contra PLC de planta.

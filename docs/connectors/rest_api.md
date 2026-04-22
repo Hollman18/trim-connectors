@@ -88,5 +88,10 @@ Devuelve el schema común con `connector`, `status`, `source`, `timestamp`, `dat
 - Si `openapi_path` o `discovery_path` apunta a un documento OpenAPI/Swagger válido, resume título, versión, esquemas de auth y preview de endpoints.
 - Los `profiles` sirven para encapsular requests reutilizables y luego sobreescribir `params`, `headers`, `pagination`, etc. desde cada `read()`.
 
+## Semántica runtime-facing relevante
+- `read()` preserva `record_count`, `pages_fetched`, `visited_urls`, `request_url` y metadata útil del último payload normalizado (`count`, `next`, `next_cursor`, etc.) para que el runtime superior pueda mapear o depurar sin rearmar contexto.
+- `dry_run` sigue devolviendo preview sanitizada de request, no una ejecución falsa.
+- `discover()` resume OpenAPI/Swagger cuando existe, pero no inventa semántica de negocio ni validación de campos.
+
 ## Estado honesto
-La base ya no es un simple scaffold: quedó endurecida y cubierta con tests unitarios locales sobre auth, paginación, respuestas JSON/texto/binario, mapping de errores HTTP, flujo OAuth2 client credentials y cierre local de discover/profiles. Aun así, no debe venderse como `field-tested` ni `production-ready` sin validación real contra la API objetivo, porque cada proveedor tiene contratos y edge cases propios.
+La base ya no es un simple scaffold: quedó endurecida y cubierta con tests unitarios locales sobre auth, paginación, respuestas JSON/texto/binario, mapping de errores HTTP, flujo OAuth2 client credentials, metadata runtime-facing y cierre local de discover/profiles. Aun así, no debe venderse como `field-tested` ni `production-ready` sin validación real contra la API objetivo, porque cada proveedor tiene contratos y edge cases propios.

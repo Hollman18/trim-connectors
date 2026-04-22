@@ -52,6 +52,7 @@ Postura explícita y honesta:
   - `sort` por `_time`
 - `discover`
   - lista buckets objetivo
+  - adjunta `bucket_id`, `org_id`, `retention_rules` y `bucket_visible` cuando esa metadata está visible para el token
   - enumera measurements por bucket
   - enumera `field_keys` y `tag_keys` por measurement
   - usa `discover_start` y `discover_limit` para evitar discovery explosivo

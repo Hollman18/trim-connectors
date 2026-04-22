@@ -57,5 +57,11 @@ This avoids pretending there is a universal public REST API for all Ignition his
 }
 ```
 
+## Runtime-facing semantics implemented
+- source metadata is explicitly historian-facing (`product=ignition_tag_historian`)
+- `read()` and `test()` preserve endpoint traceability for history/browse wrappers
+- `discover()` adds alias-specific historian notes instead of looking like a generic Ignition connector
+- dataset-style `columns + rows` payloads and already-normalized array payloads both map cleanly into shared records
+
 ## Local maturity
 Local implementation is complete for config validation, request shaping, retries, errors, discover behavior, docs, manifests and tests. Remaining uncertainty is only the target Ignition environment.

@@ -66,6 +66,8 @@ Covered locally:
 - browsing attributes from a configured element path
 - reading current/recorded values from AF attributes via attribute `WebId`
 - resolving AF attribute paths like `\\AFSRV01\\PlantDB\\Area A\\Pump 01|Speed`
+- emitting AF-scope metadata in `test()` and `discover()` so downstream runtime can trace the configured AF server/database/element assumptions
+- emitting per-record target trace metadata for AF reads
 
 ## What is intentionally outside scope
 - PI AF SDK / Windows-native behavior

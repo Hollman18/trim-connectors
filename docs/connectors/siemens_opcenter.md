@@ -33,7 +33,10 @@ This implementation supports:
 - auth via basic, bearer token, API-key header, session cookie or none
 - dry-run previews
 - profile-based query presets
+- configurable connect-time preflight against service document / metadata / custom request
 - `@odata.nextLink` pagination plus `$skip/$top` fallback
+- partial discovery with per-root error items instead of failing the whole discover pass
+- traceable request metadata (`operation`, `root`, `entity_set`, `resource_path`)
 - structured error mapping
 - retry/backoff handling
 - sanitized logging and env-var secret resolution

@@ -158,3 +158,12 @@ Expected real-world dependencies that remain outside local completion:
 - real device register maps and vendor meaning
 
 Those are the only meaningful remaining gaps once local tests pass.
+
+
+## Runtime-facing metadata
+Read/test/discover now surface:
+- `preflight_summary` with effective serial settings, retry posture and configured profiles
+- `query_trace` showing resolved wire addresses and grouped point requests
+- `record_count` for friendlier downstream mapping/debugging
+
+This is local runtime traceability only. It does **not** claim field validation of bus health, slave IDs or vendor register semantics.

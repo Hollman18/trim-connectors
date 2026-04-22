@@ -130,7 +130,8 @@ This connector does **not** claim to cover:
 - effective configuration snapshot
 
 When live connectivity is available it also returns:
-- a tag preview from the configured discovery endpoint
+- a normalized tag preview from the configured discovery endpoint
+- lightweight traceability metadata such as the discovery URL and query used
 
 ## Error handling
 The connector maps common HTTP outcomes into the shared schema:
@@ -148,6 +149,9 @@ HTTP calls use the shared retry policy. Configurable knobs:
 - `retry_base_delay_seconds`
 - `retry_backoff_multiplier`
 - `retry_max_delay_seconds`
+
+## Runtime-facing notes
+The connector now emits structured request logs, preserves request/range/template metadata in read results, and normalizes discovery previews toward `tag_name`-friendly records for easier downstream mapping.
 
 ## Local validation status
 Validated locally with unit tests for:

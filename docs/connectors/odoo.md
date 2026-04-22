@@ -51,6 +51,8 @@ Motivos:
 - `execute_kw` genérico para lectura/introspección
 - perfiles (`profiles`)
 - `dry_run`
+- metadata con preview del request efectivo
+- mapping amigable de resultados de `search` (`[{"id": ...}]` en vez de escalares sueltos)
 - retries en fallos transitorios
 - logging con redacción de secretos
 

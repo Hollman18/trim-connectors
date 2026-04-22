@@ -171,11 +171,20 @@ En metadata:
 - `namespace`
 - `message_types`
 - `include_state_topic`
+- `requested_max_messages`
+- `received_messages`
+- `read_timeout_seconds`
 - `sparkplug_records`
 - `unmatched_records`
 - `decoded_metric_total`
 - `observed_entities`
 - `scope`
+
+En `test()` / `discover()` también expone preflight runtime-facing útil:
+- `discovery_message_types`
+- `state_topic_prefix`
+- `protobuf_decode_mode`
+- límites de muestreo (`max_discovered_entities`)
 
 ## Ejemplos de uso
 ```bash

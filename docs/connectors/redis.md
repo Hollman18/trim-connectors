@@ -30,11 +30,13 @@ Redis no ofrece un "listar streams" nativo. La estrategia defendible implementad
 2. `TYPE` por clave candidata
 3. filtrar solo `stream`
 4. enriquecer con `XINFO STREAM` y `XINFO GROUPS`
+5. devolver `first_entry` / `last_entry` ya normalizados al mismo shape runtime que usa `read()`, más `group_count` y `consumer_count`
 
 Es una estrategia realista, acotada y alineada con operación real en Redis.
 
 ## Capacidades reales
 - `connect`: validación de config, construcción del cliente, `PING`, URL o host/port
+  - cuando se usa `url`, la metadata runtime/source se normaliza sin exponer credenciales embebidas y conserva host/port/db/SSL efectivos
 - `test`: `PING` + `INFO server`
 - `read`: `xread`, `xrange`, `xrevrange`, `xinfo_stream`, `xinfo_groups`, `xinfo_consumers`
 - `discover`: inventario de streams con `SCAN` + `TYPE` + `XINFO`

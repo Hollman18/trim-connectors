@@ -47,6 +47,8 @@ Conclusión práctica:
 - response normalization across multiple JSON shapes
 - next-link / cursor / offset-limit pagination
 - config-driven discovery endpoints
+- partial discovery with endpoint-level error items instead of aborting the whole discover pass
+- traceable request metadata (`operation`, `resource`, `resource_path`)
 
 ## What it does **not** cover
 

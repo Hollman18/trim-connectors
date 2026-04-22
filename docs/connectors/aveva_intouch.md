@@ -2,7 +2,7 @@
 
 - Category: scada
 - Runtime: python
-- Status: implemented-v2
+- Status: implemented-locally-hardened
 - Auth: credentials
 - Recommended library: asyncua
 - Covered transport: OPC UA
@@ -60,7 +60,7 @@ Al estudiar InTouch/Wonderware, las rutas reales de integración que importan so
 Este conector cubre:
 - **AVEVA / Wonderware InTouch leído por OPC UA**
 - autenticación básica por usuario/password cuando el endpoint la soporta
-- configuración básica de seguridad OPC UA (`security_mode`, `security_policy`, `certificate`, `private_key`)
+- configuración básica de seguridad OPC UA (`security_mode`, `security_policy`, `certificate`/`certificate_path`, `private_key`/`private_key_path`, `server_certificate_path` opcional)
 - `discover` por browse OPC UA
 - `read` por `node_id`, `node_ids`, `tag`, `tags`
 - resolución de tags con ayuda de un **catálogo exportado CSV/JSON**
@@ -142,8 +142,9 @@ Este conector **no** cubre:
   "endpoint": "opc.tcp://intouch-gateway.local:4840",
   "security_mode": "sign",
   "security_policy": "Basic256Sha256",
-  "certificate": "/path/client-cert.der",
-  "private_key": "/path/client-key.pem"
+  "certificate_path": "/path/client-cert.der",
+  "private_key_path": "/path/client-key.pem",
+  "server_certificate_path": "/path/server.der"
 }
 ```
 
@@ -184,7 +185,7 @@ Lo único pendiente al final es validar contra un entorno real AVEVA/Wonderware:
 - confirmar si el cliente necesita además historización específica en conector aparte
 
 ## Estado final de madurez real
-**implemented-v2**
+**implemented-locally-hardened**
 
 Interpretación honesta:
 - sí: está implementado localmente, cubre connect/test/read/discover, tiene tests útiles y documentación clara

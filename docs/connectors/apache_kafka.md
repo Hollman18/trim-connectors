@@ -66,6 +66,7 @@ Supported modes:
 - sanitized logging to avoid leaking passwords/secrets
 - clean disconnect/consumer close
 - partial read result when some data is received but requested message target is not reached before timeout
+- partition EOF events during bounded consumer sampling are treated as non-fatal progress signals instead of hard read failures
 
 ## Configuration highlights
 Important config fields:
@@ -84,7 +85,13 @@ Important config fields:
 - `read_timeout_seconds`
 - `poll_timeout_seconds`
 - `discover_max_topics`
+- `discover_max_brokers`
+- `discover_include_partitions`
+- `discover_include_brokers`
 - `include_internal_topics`
+- `enable_consumer`
+- `data_encoding`
+- `test_partition_sample_limit`
 - `dry_run`
 
 See:

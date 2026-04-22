@@ -93,11 +93,13 @@ Soporta `operation`:
 - modo texto con `encoding` y `errors`
 - modo binario devolviendo `content_base64`
 - metadata de truncamiento, bytes leídos y atributos del archivo
+- si el archivo queda truncado por `max_bytes`, el envelope devuelve `status=partial` con `error.code=read_truncated` en vez de fingir lectura completa
 
 ### Directorios
 - `listdir_attr()`
 - records normalizados con tipo, tamaño, uid/gid, mode y mtime
 - límite de preview configurable
+- si `limit` devuelve solo parte del directorio, el envelope también marca `status=partial` y metadata `truncated=true`
 
 ### Stat
 - `stat` o `lstat` según `follow_symlinks`

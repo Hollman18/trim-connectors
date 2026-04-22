@@ -39,6 +39,15 @@ This connector is intended for realistic external access to Beckhoff PLC/IPC run
 - ADS routes configured in the real environment
 - Real symbols and datatypes if reading by name
 
+## Runtime-facing traceability
+
+Los payloads de `read()` y `test()` ahora conservan metadatos útiles para runtime:
+- `session`: `host`, `ams_net_id`, `ams_port`, estado de conexión y resumen de route config
+- `addressing.symbols`: símbolos pedidos vs. símbolo real resuelto (`requested_symbol` / `symbol`)
+- `addressing.raw_items`: `index_group`, `index_offset`, `plc_datatype`, `target`
+
+Esto ayuda a dejar claro qué fue pedido, cómo se resolvió y qué sigue pendiente en validación de campo.
+
 ## Read modes
 
 ### Symbol read

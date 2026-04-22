@@ -62,6 +62,7 @@ Se implementó un conector **HTTP-first** para Ignition con dos enfoques:
 ### test()
 - valida reachability del gateway con `/StatusPing`
 - si hay `healthcheck_url`, ejecuta healthcheck del proyecto Web Dev/custom endpoint
+- devuelve `configured_endpoints` y un `preflight_summary` útil para trazabilidad runtime
 - devuelve muestra de respuesta cuando aplica
 
 ### read()
@@ -74,10 +75,13 @@ Incluye:
 - `record_path` configurable
 - normalización de múltiples shapes JSON (`results`, `records`, `data.results`, `rows`, `tags`, etc.)
 - mapeo de campos razonables como `fullPath -> path`, `tagPath -> path`, `t_stamp -> timestamp`
+- enriquecimiento de registros con `display_path`, `name`, `node_type`, `value_type` y hints básicos de trazabilidad
+- metadata útil para runtime (`requested_path_count`, preview de paths pedidos y metadatos simples del payload remoto)
 - `dry_run` con preview sanitizado del request
 
 ### discover()
 - devuelve siempre resumen honesto de configuración/capacidades
+- incluye `endpoint_summary` para dejar claro qué superficies quedaron configuradas
 - si existe browse endpoint y conexión real, intenta browse remoto con payload compatible con wrappers típicos de `system.tag.browse`
 - soporta `discover_root_path`, `discover_filter`, `discover_recursive`, `discover_max_results`, `discover_preview_limit`
 

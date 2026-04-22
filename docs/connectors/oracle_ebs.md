@@ -37,6 +37,11 @@ El discover es deliberadamente honesto y conservador:
 - inspección de `discover_rest_paths`
 - descarga/resumen de `wsdl_path`
 
+## Semántica runtime-facing reforzada
+- `response_mode=auto` ahora distingue JSON, XML y texto también en modo REST
+- si un endpoint REST de ISG devuelve XML, el conector lo mapea a registros estructurados en vez de degradarlo a texto plano
+- SOAP sigue detectando `Fault` explícitamente y exponiendo estructura XML utilizable para mapping downstream
+
 No promete inventariar automáticamente todos los servicios EBS si no fueron publicados o si no hay permisos.
 
 ## Local maturity
@@ -46,6 +51,7 @@ Eso significa:
 - transporte HTTP implementado
 - auth configurable
 - SOAP y REST soportados
+- parsing XML real tanto para SOAP como para respuestas REST XML
 - retries y logging incluidos
 - tests unitarios cubriendo casos clave
 

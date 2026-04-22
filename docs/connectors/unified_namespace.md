@@ -97,6 +97,23 @@ Filtro generado:
 uns/plant1/assembly/line1/+/+/telemetry
 ```
 
+### Descendant matching opcional
+```json
+{
+  "site": "plant1",
+  "area": "assembly",
+  "line": "line1",
+  "asset": "robot7",
+  "data_type": "telemetry",
+  "include_descendants": true
+}
+```
+
+Filtro generado:
+```text
+uns/plant1/assembly/line1/+/robot7/telemetry/#
+```
+
 ### Extensión de cola
 ```json
 {
@@ -122,6 +139,8 @@ Eso es deliberado: en MQTT/UNS no existe garantía universal de “enumerar todo
 
 ## Endurecimiento implementado
 - validación fuerte de `namespace_mode`, `taxonomy_levels`, `namespace_roots`, `default_qos`, discovery y selectores
+- `include_descendants` explícito para extender el filtro con `/#` sin tener que escribir topics manualmente
+- parsing de namespace más estricto: un topic no se marca como taxonomy match si su root no pertenece a `namespace_roots` configurados (salvo sys topics permitidos)
 - reutilización del hardening de `mqtt`: TLS, WSS, retries, logging, sanitización de secretos, timeouts, filtros de payload
 - alias prácticos (`measurement`, `datatype`, `type` -> `data_type`)
 - enriquecimiento de cada record con bloque `namespace`
@@ -141,6 +160,7 @@ En metadata:
 - `taxonomy_levels`
 - `namespace_roots`
 - `uns_selector_map`
+- `include_descendants`
 - `parsed_namespace_records`
 - `unmatched_namespace_records`
 - `scope`

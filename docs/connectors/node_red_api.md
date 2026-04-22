@@ -66,7 +66,7 @@ No cubre endpoints HTTP publicados por flows. Esa superficie debe quedar en **`n
 
 ### test()
 - en vivo: consulta `GET /auth/login` y `GET /settings`
-- devuelve versión del runtime, `httpNodeRoot` y contexto de auth si está disponible
+- devuelve versión del runtime, `httpNodeRoot`, `admin_root`, `api_version` y un `preflight_summary` utilizable por capas runtime-facing
 - en `dry_run`: devuelve configuración validada sin red
 
 ### read()
@@ -82,13 +82,18 @@ Soporta operaciones:
 - `module_set`
 - `request` (request genérico al admin API)
 
+Además normaliza campos útiles para mapping/runtime, por ejemplo:
+- `flow_id`, `tab_id`, `flow_kind`, `node_type`, `is_config_node`
+- `module_id`, `module`, `module_enabled`
+- metadata con `api_version`, `rev` y otros metadatos simples del payload
+
 ### discover()
 Devuelve:
 - configuración y alcance del conector
 - recordatorio explícito de que **no cubre flow endpoints**
 - auth scheme
-- resumen de settings
-- preview de módulos instalados
+- resumen de settings con `runtime_summary`
+- preview de módulos instalados con conteo de módulos
 - preview de flows y `rev` cuando aplica
 
 ### Hardening implementado

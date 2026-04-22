@@ -4,7 +4,7 @@
 - Runtime: python
 - Auth: credentials
 - Recommended library/SDK: pyodbc + ODBC Driver 18 for SQL Server
-- License status: review
+- License status: approved-with-caveat
 - Local maturity: implementation-complete, real-instance validation pending
 
 ## Runtime decision

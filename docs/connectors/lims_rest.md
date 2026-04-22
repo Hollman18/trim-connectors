@@ -33,6 +33,7 @@ Por eso la decisión de implementación es:
 ### Read
 - lectura genérica por `path`
 - lectura especializada por `entity_set`
+- metadata de trazabilidad runtime-facing (`query_trace`, `entity_set`, `logical_entity`, `api_style`)
 - atajos OData:
   - `select`
   - `filter`
@@ -53,6 +54,7 @@ Por eso la decisión de implementación es:
 - service document OData resumido
 - `$metadata` XML resumido
 - OpenAPI resumido cuando existe endpoint configurado
+- estrategia best-effort: errores por documento (`service_document_error`, `metadata_document_error`, `openapi_error`) sin ocultar los demás hallazgos
 
 ## Ejemplos de configuración
 ### OData típico con bearer

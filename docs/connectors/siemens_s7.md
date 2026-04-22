@@ -13,6 +13,7 @@ Estado del trabajo en este repo:
 - `profiles`: sí
 - `dry_run`: sí
 - errores estructurados / retries / reconexión: sí
+- metadata de sesión/addressing para trazabilidad runtime-facing: sí
 - tests locales: sí
 
 ## Runtime elegido

@@ -75,7 +75,8 @@ Conclusión operativa: **seguir con `pycomm3`, pero con caveats muy visibles y s
 ## Consulta de lectura mínima
 ```json
 {
-  "tag": "MyDint"
+  "tag": "MyDint",
+  "domain": "production"
 }
 ```
 
@@ -86,7 +87,8 @@ Conclusión operativa: **seguir con `pycomm3`, pero con caveats muy visibles y s
     "Program:MainProgram.Counter",
     "MyTimer.ACC",
     "Local:1:I.Data.0"
-  ]
+  ],
+  "domain": "maintenance"
 }
 ```
 
@@ -116,28 +118,35 @@ Retorna el schema común con:
 - `error`
 
 Dentro de `data.metadata`, este conector deja visibles en banda:
+- `preflight_summary`
 - `stack_risk`
 - `library_alternatives`
 - `maturity`
 - `runtime_warning` cuando aplica
+- `query_support`
 
 Cada record de lectura retorna como mínimo:
+- `name`
 - `tag`
+- `requested_tag`
 - `value`
 - `type`
+- `quality`
 - `ok`
 - `error` (solo cuando falla ese tag)
 
 ## Qué endurecí en esta versión
-- validación explícita de `timeout_seconds`, `port`, `slot` y `max_read_tags`
+- validación explícita de `timeout_seconds`, `port`, `slot`, `domain` y `max_read_tags`
 - coerción booleana estricta para `dry_run`, `init_tags` e `init_program_tags` evitando errores tipo `"false" -> True`
 - soporte para `path` completo además de `host/slot`
-- metadata consistente de `connection_path`, `driver_version`, `runtime_warning`, `stack_risk`, evaluación de alternativas y una evaluación explícita de `maturity`
+- metadata consistente de `connection_path`, `driver_version`, `runtime_warning`, `preflight_summary`, `stack_risk`, evaluación de alternativas y una evaluación explícita de `maturity`
 - reconexión única cuando una sesión ya abierta cae durante `read()`
 - normalización más estricta de resultados vacíos o parciales de `pycomm3`
+- deduplicación de tags repetidos dentro de una misma query para evitar ruido accidental
 - clasificación más honesta de errores cuando todos los tags fallan por inexistencia
+- payload de error enriquecido con records/tag_errors/metadata cuando todos los tags fallan
 - `test()` devuelve el último error de conexión estructurado en vez de un genérico opaco
-- discovery incluye caveats de runtime, riesgo estructural del stack y límites reales de descubrimiento
+- discovery incluye preflight runtime-facing, caveats de runtime, soporte de query y límites reales de descubrimiento
 
 ## Qué hace `test()`
 Cuando hay conexión real, agrega metadata útil del PLC si `pycomm3` la expone:
@@ -151,12 +160,14 @@ Cuando hay conexión real, agrega metadata útil del PLC si `pycomm3` la expone:
 - `tag_count`
 - `driver_version`
 - `connection_path`
+- `preflight_summary`
 - `runtime_warning` (solo cuando aplica)
 
 ## Descubrimiento (`discover`)
-- sin conexión: devuelve hints honestos y limitaciones operativas
+- sin conexión: devuelve hints honestos, preflight advisory y limitaciones operativas
 - con conexión: devuelve metadata del controlador y una muestra truncada del catálogo de tags cargado por `pycomm3`
 - el conector no intenta browse agresivo de red por defecto porque el método base no recibe parámetros y ese comportamiento puede ser ruidoso en OT
+- el scope honesto de discover conectado es **`cached_uploaded_tag_catalog`**, no un inventario total del universo EtherNet/IP
 
 ## Limitaciones reales de la librería actual
 - `pycomm3` indica en su README que **ya no tiene desarrollo activo**
@@ -175,12 +186,12 @@ Cuando hay conexión real, agrega metadata útil del PLC si `pycomm3` la expone:
 - upload de tags demasiado pesado para el timeout configurado
 
 ## Estado real de madurez
-- **status del manifest:** `implemented-v2`
+- **status del manifest:** `implemented-v2-hardened`
 - **implementación:** endurecida y cubierta por unit tests locales más fuertes que la pasada anterior
 - **runtime actual del host de desarrollo:** Python 3.12, fuera del rango oficialmente soportado por upstream
 - **validación de campo en PLC real:** no evidenciada dentro de este repo
 - **metadata de madurez en runtime:** el conector devuelve `data.metadata.maturity` para que el estado guarded no dependa solo de docs humanas
-- **veredicto honesto:** `implemented-v2` sí, porque hay más guardrails y pruebas locales; **`lab-tested` no**, y mucho menos “production-certified”, porque sigue abierto el riesgo estructural de `pycomm3` + falta evidencia contra PLC real
+- **veredicto honesto:** `implemented-v2-hardened` sí; **`lab-tested` no**, y mucho menos “production-certified”, porque sigue abierto el riesgo estructural de `pycomm3` + falta evidencia contra PLC real
 
 ## Recomendación operativa
 Úsalo para Logix cuando se conozcan los tags a leer y se pueda validar el runtime real.

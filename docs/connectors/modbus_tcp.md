@@ -238,6 +238,9 @@ Cada record de Modbus TCP ahora puede retornar:
 - `mask_match`
 - `flags`
 - `active_flags`
+- `data.metadata.preflight_summary`
+- `data.metadata.query_trace`
+- `data.metadata.record_count`
 
 ## Limitaciones conocidas
 - no hace browse real del mapa de registros porque Modbus no lo ofrece nativamente
@@ -277,3 +280,8 @@ Después, extenderlo con:
 
 ## Madurez real
 Queda mejor clasificado como **implemented-v2-hardened**: localmente fuerte y bien cubierto en tests, pero todavía no hay evidencia de simulador/lab/equipo real en este repo para venderlo como más que eso.
+
+## Metadata runtime-facing
+- La metadata runtime ahora también incluye `preflight_summary` con defaults efectivos y límites honestos del conector.
+- Las lecturas single/points incluyen `query_trace` para mostrar cómo quedaron dirección wire, agrupación de requests y puntos resueltos.
+- Esto mejora trazabilidad local; no reemplaza validación real del mapa de registros ni del equipo.

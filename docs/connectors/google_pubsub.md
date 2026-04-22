@@ -52,12 +52,16 @@ En `pull`:
 - permite `ack_messages=true` para hacer ack después de leer
 - autodetecta `utf8` vs `base64` para el campo `data`
 - preserva `attributes`, `message_id`, `ordering_key`, `publish_time`, `ack_id`
+- devuelve `status=partial` con `read_partial` o `read_empty` cuando Pub/Sub retorna menos mensajes de los pedidos o ninguno, para que la capa runtime no tenga que reinterpretar un `ok` engañoso
 
 ### `discover()`
+- devuelve primero un registro de `scope` con el proyecto/configuración efectiva usada por la sesión
+- devuelve un `inventory_summary` con conteos y retry metadata de topics/subscriptions
 - lista topics del proyecto
 - lista subscriptions del proyecto
 - opcionalmente lista `topic -> subscriptions`
-- devuelve registros útiles para inventario rápido
+- limita explícitamente la expansión de relaciones topic/subscription para evitar descubrimientos desbordados
+- devuelve registros útiles para inventario rápido y mapping runtime-friendly
 
 ## Lo que NO cubre hoy
 Esto queda explícitamente fuera del alcance actual del conector:

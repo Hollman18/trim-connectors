@@ -60,8 +60,10 @@ Supported modes:
 - bounded `basic_get` reads
 - `max_messages`
 - `auto_ack`
+- `requeue_on_nack`
 - payload decoding: `auto`, `utf8`, `json`, `base64`, `hex`
 - structured extraction of headers and message properties
+- when `auto_ack=false`, sampled messages are explicitly released with `basic_nack`/`basic_reject` using `requeue_on_nack` so reads do not leave deliveries hanging unacked
 
 ### discover
 When management API is enabled:

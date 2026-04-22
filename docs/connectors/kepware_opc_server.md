@@ -4,6 +4,7 @@
 - Runtime: python
 - Auth: anonymous or credentials over OPC UA, optional certificate-based OPC UA security
 - Recommended library/SDK: asyncua
+- Status: implemented-v2-hardened
 - Compatibility status: local validated, remote Kepware validation pending
 
 ## Purpose
@@ -32,13 +33,15 @@ Chosen because it is the best fit for the current repo and for Kepware’s reali
 
 ## Implemented capabilities
 - build endpoint from `host`/`port` or use `endpoint`
+- derive `host` from `endpoint` when only the endpoint URL is provided
 - anonymous or username/password session auth
 - secure session options via OPC UA security policy + certificates
-- structured `test()` response
+- structured `test()` response with endpoint preview, namespace preview and a basic `Objects` browse signal
 - `read()` for one or many node ids/tags
 - profile-based reads
+- result metadata that echoes requested node ids to make mapping/debugging friendlier
 - partial-success responses when some nodes fail
-- `discover()` browse preview from one or more roots
+- `discover()` browse preview from one or more roots with depth/children/node-count limits
 - retry/backoff and reconnect attempt on transient read failures
 - redacted logs for secrets
 
@@ -81,6 +84,7 @@ Useful optional fields:
 - `browse_root_node_ids`
 - `browse_max_depth`
 - `browse_max_children`
+- `discover_max_nodes`
 - `read_max_nodes`
 - `profiles`
 - retry tuning fields from the base framework
@@ -115,6 +119,8 @@ Profile:
 `discover()` returns:
 - an explicit note payload describing Kepware ⇄ OPC UA scope
 - a browse preview from configured roots
+- parent/child traceability fields (`parent_node_id`, `depth`) for navigation-friendly mapping
+- bounded traversal metadata (`browse_max_depth`, `browse_max_children`, `discover_max_nodes`, `count`)
 
 Default root is OPC UA `Objects` (`i=85`).
 
@@ -132,3 +138,4 @@ Only these should remain pending after local implementation:
 - real certificate chain / trust configuration
 - real namespace indexes and tag node ids
 - confirmation of enabled Kepware OPC UA endpoints/security policies
+- confirmation that the visible browse tree and tag naming in the real server match the expected channel/device/tag hierarchy

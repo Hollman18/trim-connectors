@@ -1,91 +1,47 @@
 # Microsoft Dynamics 365 CRM
 
-## Resumen ejecutivo
-La vía realista para este conector es **Microsoft Dataverse Web API** sobre HTTPS, autenticada con **OAuth2 / Microsoft Entra ID**, usando **Python + `msal` + `requests`**.
+## Resumen
+Conector para **Dataverse Web API** / **Dynamics 365 CRM** sobre HTTPS con **OAuth2 + Microsoft Entra ID**, implementado en **Python + requests + msal**.
 
-Eso cubre el caso de integración backend más razonable para este repo y evita claims falsos sobre SDKs propietarios o dependencias no alineadas con el core actual.
+## Capacidades runtime-facing
+- `connect`, `test`, `read`, `discover`
+- client credentials o `access_token` preemitido
+- `WhoAmI` como test y como preflight opcional
+- lecturas por `entity`, `table`, `entity_set`, `endpoint`, `path` o `url`
+- query options OData (`$select`, `$filter`, `$orderby`, `$expand`, `$count`, `$search`, `$top`, `$skip`)
+- paginación por `@odata.nextLink`
+- `page_size` vía `Prefer: odata.maxpagesize`
+- descubrimiento de `EntityDefinitions` y `Attributes`
+- `profiles` reutilizables
+- `dry_run`
+- errores HTTP mapeados con metadatos útiles
 
-## Ruta técnica elegida
-### API objetivo
-- **Dataverse Web API**
-- Base típica:
-  - `https://<org>.crm.dynamics.com/api/data/v9.2`
+## Semántica importante
+### connect
+- normaliza `resource_url`, `api_version`, scope y paths derivados
+- soporta secreto de cliente o token ya emitido
+- construye una `requests.Session` con headers OData correctos
+- `connect_preflight: true` ejecuta `WhoAmI` durante connect para detectar wiring/auth fallidos antes del primer `read`
+- conserva el último error de connect para que `test()` devuelva causa realista
 
-### Autenticación
-- **OAuth2 confidential client / client credentials** para procesos server-to-server
-- Scope típico:
-  - `https://<org>.crm.dynamics.com/.default`
-- Alternativamente, el conector acepta `access_token` preemitido para integración controlada o pruebas de wiring.
+### read
+Acepta perfiles y consultas ad hoc.
 
-### Descubrimiento y metadata
-- **Service document**:
-  - `GET /api/data/v9.2`
-- **Table definitions**:
-  - `GET /api/data/v9.2/EntityDefinitions`
-- **Attributes de una tabla**:
-  - `GET /api/data/v9.2/EntityDefinitions(LogicalName='account')/Attributes`
-- **Test de conectividad/autorización básica**:
-  - `GET /api/data/v9.2/WhoAmI`
+Metadata devuelta incluye:
+- `request_url`
+- `query_options`
+- `record_path`
+- `page_size`
+- trazas de paginación
+- `profile` cuando aplica
 
-## Runtime y librerías
-- **Runtime:** Python
-- **HTTP:** `requests`
-- **Auth:** `msal`
-
-### Por qué esta elección
-- ya encaja con el patrón dominante del repo
-- fácil de testear con mocks locales
-- suficiente para OData/REST de Dataverse
-- `msal` es la librería moderna documentada por Microsoft para Entra ID
-- evita introducir SDKs pesados o caminos menos portables
-
-## Qué implementa el conector
-### `connect`
-- normaliza config
-- soporta aliases de URL (`resource_url`, `environment_url`, `base_url`, `organization_url`)
-- soporta:
-  - `tenant_id` + `client_id` + `client_secret`
-  - o `access_token` ya emitido
-- construye `requests.Session`
-- aplica headers OData correctos
-- sanitiza secretos en logs
-
-### `test`
-- usa `WhoAmI`
-- devuelve IDs básicos de organización/unidad de negocio/usuario de aplicación cuando existen
-- reporta `not_connected` si no hay sesión activa
-
-### `read`
-Soporta lectura por:
-- `entity`
-- `table`
-- `entity_set`
-- `endpoint`
-- `path`
-- `url`
-
-Soporta query options:
-- `$select`
-- `$filter`
-- `$orderby`
-- `$expand`
-- `$count`
-- `$search`
-- `$top`
-- `$skip`
-
-Además:
-- seguimiento de `@odata.nextLink`
-- `max_pages`
-- `page_size` vía header `Prefer: odata.maxpagesize=n`
-- `dry_run` con preview de request final
-
-### `discover`
-Devuelve una lista de items con:
+### discover
+Devuelve, cuando corresponde:
+- `profiles`
 - `service_document`
 - `entity_definitions`
-- `entity_attributes` para entidades específicas configuradas en `discover_entities`
-- items `*_error` si alguna parte falla sin romper toda la operación
+- `entity_attributes`
+- items `*_error` si alguna parte falla sin tumbar todo el discover
 
 ## Configuración recomendada
 ```json
@@ -100,54 +56,43 @@ Devuelve una lista de items con:
   "top": 100,
   "max_pages": 10,
   "verify_tls": true,
+  "connect_preflight": false,
   "discover_entities": ["account", "contact"],
-  "label_languages": ["1033"]
+  "label_languages": ["1033"],
+  "profiles": {
+    "active_accounts": {
+      "entity": "accounts",
+      "select": ["name", "accountnumber", "statecode"],
+      "filter": "statecode eq 0",
+      "top": 100
+    }
+  }
 }
 ```
 
-## Errores, retries y logging
-### Retries
-Usa el retry policy común del repo.
+## Ejemplos
+### Dry run con profile
+```python
+connector.read({"profile": "active_accounts", "dry_run": True})
+```
 
-### Mapeo de errores
-- 401/403 → `auth_error`
-- 429 → `rate_limit` y preserva `Retry-After`
-- 5xx → `transient_connection_error`
-- 404 → `permanent_connection_error`
-- config inválida → `config_error`
+### Lectura real
+```python
+connector.read({
+  "entity": "accounts",
+  "select": ["name", "accountnumber"],
+  "filter": "statecode eq 0",
+  "top": 50,
+  "page_size": 25
+})
+```
 
-### Logging
-Emite eventos estructurados como:
-- `d365crm.connect.success`
-- `d365crm.connect.failed`
-- `d365crm.read.success`
-- `d365crm.test.success`
-- `d365crm.discover_*`
-
-Con redacción de secretos.
-
-## Prerrequisitos reales fuera del alcance local
-Lo único que queda pendiente por entorno real es:
+## Qué sigue pendiente solo por entorno real
 - tenant real
-- credenciales reales
-- permisos/scopes reales
-- tablas/campos reales
+- application user / permisos reales
+- acceso a tablas objetivo
+- policies del tenant
+- validación final de nombres reales de `EntitySetName` y `LogicalName`
 
-Más concretamente:
-- app registration y secret/cert vigentes
-- acceso del service principal o application user al entorno Dataverse
-- privilegios sobre tablas objetivo
-- confirmación de nombres reales de `EntitySetName` y `LogicalName`
-
-## Claims que sí son honestos
-Sí se puede afirmar localmente:
-- el conector está implementado sobre la API correcta
-- la autenticación elegida es realista para backend
-- hay soporte local de connect/test/read/discover
-- hay manejo de errores y paginación razonables
-- hay tests unitarios útiles sin depender de tenant real
-
-No se debe afirmar sin entorno real:
-- que el tenant concreto acepte el principal
-- que `account`, `contact` o cualquier otra tabla esté accesible con ese rol
-- que todas las policies/restricciones del tenant estén resueltas
+## Límite honesto
+El conector no finge validación de campos de negocio ni permisos finos sin un tenant Dataverse real.

@@ -42,6 +42,9 @@ Chosen. This is the cleanest path to high local maturity with the least fake sur
 - dry-run request previews
 - retry/backoff on transient failures
 - structured auth/config/read error mapping
+- explicit FactoryTalk scope metadata in `test()` and `discover()`
+- per-record target trace metadata for read results
+- partial detection when multi-target streamset responses omit a requested historian target
 
 ## Config notes
 The connector accepts native PI-style fields plus FactoryTalk-friendly aliases such as:

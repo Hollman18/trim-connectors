@@ -179,6 +179,9 @@ HTTP calls use the shared retry policy. Configurable knobs:
 - `retry_backoff_multiplier`
 - `retry_max_delay_seconds`
 
+## Runtime-facing notes
+Read responses now carry more traceability-oriented metadata, including resolved tags, browse-assisted tag resolution context, time-range hints and the effective tag-data endpoint used.
+
 ## Local validation status
 Validated locally with unit tests for:
 - dry-run connect/test/read

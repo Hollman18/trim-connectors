@@ -74,6 +74,8 @@ Cobertura explícita:
   - validación de auth
   - validación de timeouts/retries/bools/lists
   - `profiles`
+- metadata de trazabilidad runtime-facing (`query_trace`, `preflight_summary`, `selected_record_path`)
+- guardrail para bloquear URLs absolutas cross-host salvo `allow_absolute_urls=true`
 
 - errores/retries/logging
   - mapeo estructurado de 401/403/404/429/5xx
