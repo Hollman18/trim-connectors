@@ -1,33 +1,27 @@
 # siemens_wincc
 
 - Category: scada
-- Status: implemented-v2
+- Status: implemented-v2-hardened
 - Runtime: python
 - Transport: OPC UA
 - Recommended library: asyncua
 
 ## Qué cubre realmente
-Este conector **no intenta cubrir todas las familias WinCC con APIs propietarias**. La cobertura implementada es:
+Este conector cubre **Siemens WinCC expuesto northbound por OPC UA**. El objetivo no es fingir cobertura universal de todas las variantes WinCC, sino dejar una capa runtime-facing fuerte y honesta para:
 
-- **SIMATIC WinCC Unified / PC Runtime** cuando expone un endpoint **OPC UA**
-- **SIMATIC WinCC Professional / Runtime Advanced** cuando el proyecto/instalación ofrece acceso OPC UA directo o a través de la capa/gateway Siemens correspondiente
-- lectura de tags
-- prueba de conectividad
-- descubrimiento de namespace/nodos OPC UA
+- WinCC Unified / Professional / PC Runtime cuando existe endpoint OPC UA
+- lectura single/multi-node
+- `test()` con metadata útil de endpoint/namespaces/Objects
+- `discover()` acotado para browse preview
+- `profiles` de lectura
+- `preflight_on_connect` advisory para trazabilidad runtime
 
 ## Qué queda explícitamente fuera
-- APIs propietarias/nativas de **WinCC OA**
-- acceso directo a archives / historian propietarios de WinCC
-- scripting interno JavaScript/VBS del runtime WinCC
-- escritura de tags / comandos de control
-- validación de compatibilidad exacta por versión/licencia Siemens sin entorno real
-
-## Decisión de runtime
-Se eligió **Python + asyncua** porque:
-- el repo es Python-first
-- asyncua ya encaja con el stack OT existente del repositorio
-- permite implementar localmente connect/test/read/discover con buena portabilidad
-- evita bloquear el conector en un SDK .NET/Windows-only que aquí no podemos validar localmente
+- WinCC OA nativo
+- historian/archive propietario WinCC
+- scripting JavaScript/VBS interno
+- escrituras/comandos
+- validación exacta por edición/licencia Siemens sin entorno real
 
 ## Configuración mínima
 ```json
@@ -42,68 +36,41 @@ Se eligió **Python + asyncua** porque:
   "endpoint": "opc.tcp://wincc.local:4840",
   "username": "operator",
   "password": "env:WINCC_PASSWORD",
-  "security_mode": "none",
-  "security_policy": "None",
+  "preflight_on_connect": true,
   "discover_max_depth": 2,
   "discover_max_nodes": 50,
-  "read_max_nodes": 25
+  "read_max_nodes": 25,
+  "profiles": {
+    "line_1": {
+      "domain": "production",
+      "node_ids": [
+        "ns=3;s=Line1.Speed",
+        "ns=3;s=Line1.State"
+      ]
+    }
+  }
 }
 ```
 
-## Seguridad OPC UA
-Si el servidor exige seguridad OPC UA:
-
-```json
-{
-  "endpoint": "opc.tcp://wincc.local:4840",
-  "security_mode": "sign",
-  "security_policy": "Basic256Sha256",
-  "certificate": "/path/client-cert.der",
-  "private_key": "/path/client-key.pem"
-}
-```
-
-## Operaciones soportadas
-### connect(config)
-- normaliza `endpoint` desde `host` + `port` si hace falta
-- resuelve secretos vía `env:`
-- configura usuario/password opcionales
-- soporta `dry_run`
-- aplica retries del core
-
-### test()
-- verifica sesión activa
-- intenta leer namespaces y el nodo `Objects`
-- devuelve metadata útil de sesión
-
-### read(query)
-Soporta:
+## Lecturas soportadas
+Acepta:
 - `node_id`
+- `tag`
 - `node_ids`
-- `max_nodes`
+- `tags`
+- `profile`
+- `domain`
 - `dry_run`
 
-Ejemplo:
-```json
-{
-  "node_ids": ["ns=3;s=Motor1.Speed", "ns=3;s=Motor1.State"]
-}
-```
-
-### discover()
-- recorre el árbol OPC UA desde `Objects`
-- controlado por `discover_max_depth`
-- limitado por `discover_max_nodes`
-
-## Errores y límites
-- si no hay conexión devuelve error estructurado, nunca crash crudo
-- si algunos nodos fallan devuelve `partial`
-- valida límites de lectura y discovery
-- exige certificado+clave cuando la seguridad OPC UA está habilitada
+## Qué añade la capa runtime-facing endurecida
+- preflight resumido al conectar (`endpoint_count`, `namespace_count`, `objects_children`, previews)
+- metadata de lectura más amigable para mapping (`requested_nodes`, `successful_nodes`, `failed_nodes`, `profile`, `coverage`)
+- records con `browse_name`, `display_name`, `value_type`, `quality`, timestamps y `status_code`
+- discover con `notes` + `browse_preview` y límites claros
 
 ## Qué hay que validar en entorno real
 - endpoint OPC UA real expuesto por la edición concreta de WinCC
 - credenciales reales
-- política de seguridad/certificados reales
-- namespace real y `node_id` de tags reales
+- certificados/policy reales
+- namespace y `node_id` de tags reales
 - diferencias exactas entre WinCC Unified vs Professional según licencia y versión

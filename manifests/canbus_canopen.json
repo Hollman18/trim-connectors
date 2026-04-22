@@ -33,7 +33,11 @@
     "reconnect_after_transient_read_failure",
     "canopen_node_scan",
     "canopen_sdo_read",
-    "profile_based_reads"
+    "profile_based_reads",
+    "preflight_summary_metadata",
+    "query_trace_metadata",
+    "addressing_metadata",
+    "record_count_metadata"
   ],
   "domains": [
     "raw",
@@ -45,6 +49,7 @@
     "Preferred runtime path is python-can on Linux using SocketCAN; local deterministic tests can use the python-can virtual backend.",
     "This connector does not claim semantic decoding of arbitrary CAN frames without a DBC/vendor frame map.",
     "CANopen support is intentionally limited to realistic local capabilities: node scan and SDO reads of already-known indexes; full device behaviour still depends on real nodes, real object dictionaries and real bus conditions.",
-    "Compliance caveat: deployment posture depends on CAN adapter/runtime combinations and optional CANopen stack usage, so treat as approved-with-caveat until hardware/runtime guidance is fully standardized."
+    "Compliance caveat: deployment posture depends on CAN adapter/runtime combinations and optional CANopen stack usage, so treat as approved-with-caveat until hardware/runtime guidance is fully standardized.",
+    "Runtime-facing responses now expose preflight_summary/query_trace/addressing metadata to make CAN and CANopen reads easier to audit without pretending semantic auto-discovery."
   ]
 }

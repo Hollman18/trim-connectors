@@ -36,6 +36,7 @@ class TestSiemensOpcenterConnector(unittest.TestCase):
             "service_root": "Execution",
             "auth_mode": "bearer",
             "access_token": "token-abc",
+            "preflight_on_connect": False,
         })
         self.assertTrue(ok)
         self.assertTrue(self.connector.connected)
@@ -48,6 +49,7 @@ class TestSiemensOpcenterConnector(unittest.TestCase):
             "auth_mode": "session",
             "session_cookie_name": "JSESSIONID",
             "session_id": "session-123",
+            "preflight_on_connect": False,
         })
         self.assertTrue(ok)
         self.assertEqual(self.connector.client["session"].cookies.get("JSESSIONID"), "session-123")
@@ -58,6 +60,7 @@ class TestSiemensOpcenterConnector(unittest.TestCase):
             "auth_mode": "api_key_header",
             "api_key": "super-secret",
             "api_key_header": "X-API-Key",
+            "preflight_on_connect": False,
         })
         self.assertTrue(ok)
         payload = self.connector.read({
@@ -80,6 +83,7 @@ class TestSiemensOpcenterConnector(unittest.TestCase):
             "access_token": "token-abc",
             "service_root": "Execution",
             "max_pages": 3,
+            "preflight_on_connect": False,
         })
         self.assertTrue(ok)
         responses = [
@@ -122,6 +126,7 @@ class TestSiemensOpcenterConnector(unittest.TestCase):
             "auth_mode": "bearer",
             "access_token": "token-abc",
             "service_root": "Execution",
+            "preflight_on_connect": False,
         })
         self.assertTrue(ok)
         self.connector.client["session"].request = lambda *args, **kwargs: FakeResponse(json_data={"value": [{"name": "Orders"}, {"name": "Materials"}]})
@@ -136,6 +141,7 @@ class TestSiemensOpcenterConnector(unittest.TestCase):
             "auth_mode": "bearer",
             "access_token": "token-abc",
             "discover_roots": ["Execution"],
+            "preflight_on_connect": False,
         })
         self.assertTrue(ok)
         responses = [
@@ -145,15 +151,17 @@ class TestSiemensOpcenterConnector(unittest.TestCase):
         self.connector.client["session"].request = lambda *args, **kwargs: responses.pop(0)
         items = self.connector.discover()
         self.assertEqual(items[0]["type"], "capabilities")
-        self.assertEqual(items[1]["type"], "service_document")
-        self.assertEqual(items[2]["type"], "metadata")
-        self.assertIn("Orders", items[2]["entities_preview"])
+        self.assertEqual(items[1]["type"], "configuration")
+        self.assertEqual(items[2]["type"], "service_document")
+        self.assertEqual(items[3]["type"], "metadata")
+        self.assertIn("Orders", items[3]["entities_preview"])
 
     def test_read_maps_429_to_rate_limit(self):
         ok = self.connector.connect({
             "base_url": "https://opcenter.example.com",
             "auth_mode": "bearer",
             "access_token": "token-abc",
+            "preflight_on_connect": False,
         })
         self.assertTrue(ok)
         self.connector.client["session"].request = lambda *args, **kwargs: FakeResponse(status_code=429, json_data={"error": "slow down"}, headers={"Content-Type": "application/json", "Retry-After": "5"}, reason="Too Many Requests")
@@ -166,6 +174,7 @@ class TestSiemensOpcenterConnector(unittest.TestCase):
         ok = self.connector.connect({
             "base_url": "https://opcenter.example.com",
             "auth_mode": "none",
+            "preflight_on_connect": False,
         })
         self.assertTrue(ok)
         self.connector.client["session"].request = lambda *args, **kwargs: FakeResponse(json_data={"value": [{"pong": True}]}, url="https://opcenter.example.com/api/custom/ping")
@@ -176,6 +185,26 @@ class TestSiemensOpcenterConnector(unittest.TestCase):
         })
         self.assertEqual(payload["status"], "ok")
         self.assertEqual(payload["data"]["records"][0]["pong"], True)
+
+    def test_connect_preflight_hits_service_document(self):
+        calls = []
+
+        def fake_request(_session, method, url, headers=None, data=None, json=None, timeout=None):
+            calls.append({"method": method, "url": url, "timeout": timeout})
+            return FakeResponse(json_data={"value": [{"name": "Orders"}]}, url=url)
+
+        with unittest.mock.patch("connectors.mes.siemens_opcenter.connector.requests.Session.request", new=fake_request):
+            ok = self.connector.connect({
+                "base_url": "https://opcenter.example.com",
+                "auth_mode": "none",
+                "service_root": "Execution",
+                "preflight_on_connect": True,
+                "connect_timeout_seconds": 7,
+            })
+        self.assertTrue(ok)
+        self.assertEqual(calls[0]["method"], "GET")
+        self.assertIn("/api/odata/Execution", calls[0]["url"])
+        self.assertEqual(calls[0]["timeout"], 7.0)
 
 
 if __name__ == "__main__":

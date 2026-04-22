@@ -75,6 +75,8 @@ class TestBacnetConnector(unittest.TestCase):
 
         self.assertEqual(payload["status"], "ok")
         self.assertEqual(payload["data"]["records"][0]["object_identifier"], "analog-input,1")
+        self.assertEqual(payload["data"]["metadata"]["record_count"], 1)
+        self.assertEqual(payload["data"]["metadata"]["query_trace"]["request_count"], 1)
         validate_payload(payload)
 
     def test_read_live_uses_device_object_when_only_device_property_requested(self):
@@ -90,6 +92,7 @@ class TestBacnetConnector(unittest.TestCase):
 
         self.assertEqual(payload["status"], "ok")
         self.assertEqual(payload["data"]["records"][0]["value"], "AHU-1")
+        self.assertIn("preflight_summary", payload["data"]["metadata"])
         validate_payload(payload)
 
     def test_read_live_returns_partial_when_one_request_fails(self):

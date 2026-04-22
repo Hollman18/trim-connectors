@@ -87,6 +87,7 @@ class UnifiedNamespaceConnector(MQTTConnector):
         self._normalize_topics({"topics": discovery_topics, "qos": uns["default_qos"]})
 
         uns["default_selectors"] = self._normalize_selector_map(uns.get("default_selectors", {}), normalized_levels)
+        uns["include_descendants"] = bool(uns.get("include_descendants", False))
         return uns
 
     def _normalize_selector_map(self, selectors: Any, taxonomy_levels: List[str]) -> Dict[str, str]:
@@ -130,6 +131,11 @@ class UnifiedNamespaceConnector(MQTTConnector):
             if level in query and query.get(level) not in (None, ""):
                 selector_key = aliases.get(level, level)
                 selector_map.update(self._normalize_selector_map({selector_key: query[level]}, taxonomy_levels))
+
+        include_descendants = query.get("include_descendants", self._uns_config.get("include_descendants", False))
+        if not isinstance(include_descendants, bool):
+            raise ConfigError("include_descendants must be a boolean")
+        selector_map["include_descendants"] = include_descendants
 
         if "topic" not in normalized and "topics" not in normalized:
             built_topics = self._build_topic_filters(selector_map)
@@ -216,6 +222,9 @@ class UnifiedNamespaceConnector(MQTTConnector):
         namespace["namespace_root"] = parts[0]
         if topic.startswith("$") and not self._uns_config.get("allow_sys_topics", False):
             return namespace
+        configured_roots = set(self._uns_config.get("namespace_roots", self.DEFAULT_NAMESPACE_ROOTS))
+        if not topic.startswith("$") and configured_roots and parts[0] not in configured_roots:
+            return namespace
         for index, level in enumerate(taxonomy_levels, start=1):
             namespace["levels"][level] = parts[index] if index < len(parts) else None
         extra_start = 1 + len(taxonomy_levels)
@@ -254,6 +263,7 @@ class UnifiedNamespaceConnector(MQTTConnector):
             metadata["taxonomy_levels"] = list(self._uns_config.get("taxonomy_levels", self.DEFAULT_TAXONOMY_LEVELS))
             metadata["namespace_roots"] = list(self._uns_config.get("namespace_roots", self.DEFAULT_NAMESPACE_ROOTS))
             metadata["uns_selector_map"] = dict(normalized_query.get("uns_selector_map", {}))
+            metadata["include_descendants"] = bool(normalized_query.get("uns_selector_map", {}).get("include_descendants", False))
             metadata["parsed_namespace_records"] = parsed
             metadata["unmatched_namespace_records"] = unmatched
             metadata["scope"] = "bounded_mqtt_subscription"
@@ -265,7 +275,11 @@ class UnifiedNamespaceConnector(MQTTConnector):
             payload["data"]["records"][0]["namespace_mode"] = self._uns_config.get("namespace_mode", "mqtt_topic_taxonomy")
             payload["data"]["records"][0]["taxonomy_levels"] = list(self._uns_config.get("taxonomy_levels", self.DEFAULT_TAXONOMY_LEVELS))
             payload["data"]["records"][0]["namespace_roots"] = list(self._uns_config.get("namespace_roots", self.DEFAULT_NAMESPACE_ROOTS))
+            payload["data"]["records"][0]["discovery_topics"] = list(self._uns_config.get("discovery_topics", []))
+            payload["data"]["records"][0]["allow_sys_topics"] = bool(self._uns_config.get("allow_sys_topics", False))
+            payload["data"]["records"][0]["include_descendants"] = bool(self._uns_config.get("include_descendants", False))
             payload["data"]["metadata"]["scope"] = "connectivity_only"
+            payload["data"]["metadata"]["namespace_mode"] = self._uns_config.get("namespace_mode", "mqtt_topic_taxonomy")
         return payload
 
     def discover(self) -> list:
@@ -277,6 +291,8 @@ class UnifiedNamespaceConnector(MQTTConnector):
                     "taxonomy_levels": list(self._uns_config.get("taxonomy_levels", self.DEFAULT_TAXONOMY_LEVELS)),
                     "namespace_roots": list(self._uns_config.get("namespace_roots", self.DEFAULT_NAMESPACE_ROOTS)),
                     "discovery_topics": list(self._uns_config.get("discovery_topics", [])),
+                    "allow_sys_topics": bool(self._uns_config.get("allow_sys_topics", False)),
+                    "include_descendants": bool(self._uns_config.get("include_descendants", False)),
                     "scope": "simulated",
                     "note": "Dry-run discover returns configured namespace shape only; it does not inspect a broker.",
                 }
@@ -346,8 +362,11 @@ class UnifiedNamespaceConnector(MQTTConnector):
                 "discovery_topics": [t for t, _q in topics],
                 "taxonomy_levels": list(self._uns_config.get("taxonomy_levels", self.DEFAULT_TAXONOMY_LEVELS)),
                 "namespace_roots": list(self._uns_config.get("namespace_roots", self.DEFAULT_NAMESPACE_ROOTS)),
+                "allow_sys_topics": bool(self._uns_config.get("allow_sys_topics", False)),
+                "include_descendants": bool(self._uns_config.get("include_descendants", False)),
                 "sample_window_seconds": timeout_seconds,
                 "elapsed_seconds": elapsed,
+                "max_discovered_topics": max_topics,
                 "unique_topics": len(discovered),
                 "topics": discovered,
                 "note": "Discovery samples only topics observed during the bounded subscription window; it is not an authoritative broker catalog.",

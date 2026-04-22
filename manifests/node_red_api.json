@@ -3,7 +3,7 @@
   "category": "scada",
   "runtime": "python",
   "entrypoint": "connectors.scada.node_red_api.connector:NodeRedApiConnector",
-  "status": "implemented-locally",
+  "status": "implemented-v2",
   "priority": 3,
   "auth_type": "credentials",
   "recommended_library": "requests",
@@ -39,7 +39,10 @@
     "structured_http_error_mapping",
     "sanitized_request_preview",
     "discover_preview_limit",
-    "tls_verification_controls"
+    "tls_verification_controls",
+    "runtime_preflight_summary",
+    "flow_runtime_mapping",
+    "module_runtime_mapping"
   ],
   "domains": [
     "raw",

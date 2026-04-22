@@ -27,6 +27,14 @@ class FakeDataValue:
         self.ServerTimestamp = datetime(2026, 1, 1, 12, 0, 1, tzinfo=timezone.utc)
 
 
+class FakeEndpoint:
+    def __init__(self, url):
+        self.EndpointUrl = url
+        self.SecurityMode = "None"
+        self.SecurityPolicyUri = "http://opcfoundation.org/UA/SecurityPolicy#None"
+        self.SecurityLevel = 0
+
+
 class FakeNode:
     def __init__(self, node_id, value=None, children=None, fail=False, browse_name=None, display_name=None):
         self.nodeid = FakeNodeId(node_id)
@@ -79,6 +87,7 @@ class FakeClient:
         self.map = {
             "ns=3;s=Demo.Tag1": FakeNode("ns=3;s=Demo.Tag1", value=42, browse_name="Demo.Tag1", display_name="Demo Tag 1"),
             "ns=3;s=Bad.Tag": FakeNode("ns=3;s=Bad.Tag", fail=True, browse_name="Bad.Tag", display_name="Bad Tag"),
+            "i=85": self.nodes.objects,
         }
 
     def set_user(self, username):
@@ -97,6 +106,9 @@ class FakeClient:
     def get_namespace_array(self):
         return ["http://opcfoundation.org/UA/", "urn:siemens:wincc"]
 
+    def connect_and_get_server_endpoints(self):
+        return [FakeEndpoint(self.url)]
+
     def get_node(self, node_id):
         return self.map[node_id]
 
@@ -111,6 +123,7 @@ class TestSiemensWinccConnector(unittest.TestCase):
         self.assertTrue(ok)
         self.assertTrue(self.connector.connected)
         self.assertEqual(self.connector._config["endpoint"], "opc.tcp://wincc.local:4840")
+        self.assertEqual(self.connector._session_meta["preflight_summary"]["mode"], "dry_run")
 
     def test_connect_live_fake_client(self):
         ok = self.connector.connect({"endpoint": "opc.tcp://wincc.local:4840", "username": "u", "password": "p"})
@@ -118,19 +131,22 @@ class TestSiemensWinccConnector(unittest.TestCase):
         self.assertTrue(self.connector.connected)
         self.assertEqual(self.connector.client.username, "u")
         self.assertEqual(self.connector.client.password, "p")
+        self.assertEqual(self.connector._session_meta["preflight_summary"]["namespace_count"], 2)
 
     def test_test_payload_is_valid(self):
         self.connector.connect({"endpoint": "opc.tcp://wincc.local:4840"})
         payload = self.connector.test()
         validate_payload(payload)
         self.assertEqual(payload["status"], "ok")
+        self.assertEqual(payload["data"]["metadata"]["preflight_summary"]["endpoint_count"], 1)
 
     def test_read_dry_run_payload(self):
         self.connector.connect({"host": "wincc.local", "dry_run": True})
-        payload = self.connector.read({"node_id": "ns=3;s=Demo.Tag1", "dry_run": True})
+        payload = self.connector.read({"node_id": "ns=3;s=Demo.Tag1", "dry_run": True, "domain": "production"})
         validate_payload(payload)
         self.assertEqual(payload["status"], "ok")
-        self.assertEqual(payload["data"]["records"][0]["value"], 42)
+        self.assertEqual(payload["data"]["domain"], "production")
+        self.assertEqual(payload["data"]["records"][0]["value"], 1)
 
     def test_read_partial_when_some_nodes_fail(self):
         self.connector.connect({"endpoint": "opc.tcp://wincc.local:4840"})
@@ -140,11 +156,13 @@ class TestSiemensWinccConnector(unittest.TestCase):
         self.assertEqual(len(payload["data"]["records"]), 1)
         self.assertEqual(payload["error"]["code"], "partial_read")
 
-    def test_discover_returns_nodes(self):
+    def test_discover_returns_notes_and_nodes(self):
         self.connector.connect({"endpoint": "opc.tcp://wincc.local:4840", "discover_max_depth": 3, "discover_max_nodes": 10})
-        nodes = self.connector.discover()
-        self.assertGreaterEqual(len(nodes), 1)
-        self.assertEqual(nodes[0]["node_id"], "ns=3;s=Demo.Folder")
+        items = self.connector.discover()
+        self.assertEqual(items[0]["type"], "notes")
+        self.assertEqual(items[1]["type"], "browse_preview")
+        self.assertGreaterEqual(len(items[1]["items"]), 1)
+        self.assertEqual(items[1]["items"][0]["node_id"], "i=85")
 
     def test_read_requires_node_id(self):
         self.connector.connect({"endpoint": "opc.tcp://wincc.local:4840"})
@@ -155,6 +173,17 @@ class TestSiemensWinccConnector(unittest.TestCase):
     def test_security_requires_cert_and_key(self):
         ok = self.connector.connect({"endpoint": "opc.tcp://wincc.local:4840", "security_mode": "sign"})
         self.assertFalse(ok)
+
+    def test_profile_based_dry_run_read(self):
+        ok = self.connector.connect({
+            "host": "wincc.local",
+            "dry_run": True,
+            "profiles": {"line_1": {"domain": "production", "node_ids": ["ns=3;s=Demo.Tag1"]}},
+        })
+        self.assertTrue(ok)
+        payload = self.connector.read({"profile": "line_1", "dry_run": True})
+        self.assertEqual(payload["status"], "ok")
+        self.assertEqual(payload["data"]["metadata"]["profile"], "line_1")
 
 
 if __name__ == "__main__":

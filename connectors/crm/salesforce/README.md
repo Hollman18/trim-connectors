@@ -18,12 +18,14 @@ Para este repo la opción más razonable es usar directamente la **Salesforce RE
 - `test`
 - `read`:
   - `query` / SOQL (`/query` o `/queryAll`)
-  - `sobject` (`/sobjects/{Object}` y `/sobjects/{Object}/{Id}`)
+  - `sobject` (`/sobjects/{Object}` y `/sobjects/{Object}/{Id}`), con `attributes` removido por defecto para facilitar mapping aguas arriba
   - `describe` (`/sobjects` global o `/sobjects/{Object}/describe`)
   - `limits` (`/limits`)
+  - `profiles` reutilizables con overrides por llamada
 - `discover`:
   - listado global de sObjects
   - describe opcional para objetos configurados en `discover_objects`
+  - listado de perfiles configurados incluso sin llamada remota todavía
 
 ## Modos de autenticación
 ### 1) `access_token`

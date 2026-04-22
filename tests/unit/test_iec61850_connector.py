@@ -142,6 +142,10 @@ class TestIEC61850Connector(unittest.TestCase):
         self.assertEqual(len(payload["data"]["records"]), 1)
         self.assertEqual(payload["data"]["records"][0]["object_reference"], "RELAY_ALD0/MMXU1.TotW.mag.f")
         self.assertEqual(payload["data"]["records"][0]["value"], 12.5)
+        metadata = payload["data"]["metadata"]
+        self.assertIn("addressing", metadata)
+        self.assertIn("session", metadata)
+        self.assertIn("preflight_summary", metadata)
 
     def test_read_profile_returns_multiple_records(self):
         self.assertTrue(self.connector.connect({
@@ -199,8 +203,11 @@ class TestIEC61850Connector(unittest.TestCase):
         items = self.connector.discover()
 
         self.assertEqual(items[0]["type"], "notes")
-        self.assertEqual(items[1]["type"], "model_summary")
+        self.assertEqual(items[0]["type"], "notes")
+        self.assertTrue(any(item.get("type") == "session_semantics" for item in items))
+        self.assertTrue(any(item.get("type") == "model_summary" for item in items))
         self.assertEqual(items[-1]["type"], "browse_preview")
+        self.assertTrue(any(item.get("type") == "preflight_summary" for item in items))
         self.assertTrue(any(item.get("type") == "datasets" for item in items))
 
 

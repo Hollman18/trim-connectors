@@ -20,7 +20,21 @@
     "connect",
     "test",
     "read",
-    "discover"
+    "discover",
+    "dry_run",
+    "structured_select",
+    "raw_sql_readonly",
+    "parameterized_sql_positional",
+    "parameterized_sql_named",
+    "dsn_connection",
+    "thin_mode",
+    "thick_mode",
+    "tcps",
+    "wallet_configuration",
+    "metadata_discovery",
+    "retry_backoff",
+    "structured_error_mapping",
+    "sanitized_logging"
   ],
   "domains": [
     "raw",
@@ -32,6 +46,7 @@
   "notes": [
     "Uses Oracle-supported python-oracledb driver with thin mode by default and optional thick mode.",
     "Supports DSN or host + service_name/sid connection styles.",
+    "Supports dry-run config validation plus structured SELECT, positional binds, and named binds for read-only execution.",
     "Supports TCPS-related settings including wallet location and DN matching controls.",
     "Read path is intentionally hardened: mutating SQL, comments, multi-statement batches, FOR UPDATE, and high-risk Oracle packages/functions are rejected.",
     "Supports parameterized SQL and structured SELECT reads.",

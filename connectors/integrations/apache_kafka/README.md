@@ -21,6 +21,7 @@ This connector uses **Python + confluent-kafka** (librdkafka bindings) because i
   - bootstrap metadata check
   - topic existence check
   - optional consumer-path validation
+- bootstrap TCP preflight before Admin/Consumer calls, so obvious host/port failures surface earlier and more consistently
   - PLAINTEXT / SSL / SASL_PLAINTEXT / SASL_SSL config normalization
 - `test`
   - cluster metadata
@@ -35,6 +36,8 @@ This connector uses **Python + confluent-kafka** (librdkafka bindings) because i
   - topics
   - partitions
   - configured group hint
+- `data_encoding`
+- `test_partition_sample_limit`
 - `dry_run`
   - safe local validation without cluster access
 
@@ -77,12 +80,16 @@ This connector uses **Python + confluent-kafka** (librdkafka bindings) because i
 {
   "mode": "consume",
   "topic": "factory.events",
+  "partition": 0,
+  "offset": 42,
   "max_messages": 5,
   "read_timeout_seconds": 10,
   "poll_timeout_seconds": 1,
   "data_encoding": "auto"
 }
 ```
+
+Note: `offset` is only valid when `partition` is also specified. Partition EOF events observed during bounded sampling are skipped and counted in read metadata instead of failing the read.
 
 ### Topic metadata
 ```json

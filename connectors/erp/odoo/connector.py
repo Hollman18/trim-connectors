@@ -152,6 +152,7 @@ class OdooConnector(BaseConnector):
                 "mode": request_spec["mode"],
                 "model": request_spec.get("model"),
                 "method": request_spec["method"],
+                "request": self._public_request_spec(request_spec),
             })
             if effective.get("profile"):
                 metadata["profile"] = effective["profile"]
@@ -494,7 +495,10 @@ class OdooConnector(BaseConnector):
             metadata["count"] = int(result or 0)
             return [{"count": int(result or 0)}], metadata
         if isinstance(result, list):
-            records = [item if isinstance(item, dict) else {"value": item} for item in result]
+            if method == "search" and all(not isinstance(item, dict) for item in result):
+                records = [{"id": item} for item in result]
+            else:
+                records = [item if isinstance(item, dict) else {"value": item} for item in result]
             metadata["record_count"] = len(records)
             return records, metadata
         if isinstance(result, dict):

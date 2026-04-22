@@ -54,6 +54,7 @@ class NodeRedApiConnector(BaseConnector):
         "module_set",
         "request",
     }
+    SIMPLE_METADATA_KEYS = {"rev", "version", "httpNodeRoot", "runtimeState", "state"}
 
     def __init__(self) -> None:
         super().__init__()
@@ -233,6 +234,7 @@ class NodeRedApiConnector(BaseConnector):
                 "content_type": response.headers.get("Content-Type", ""),
                 "request": self._public_request_spec(request_spec),
                 "record_count": len(records),
+                "api_version": self.config.get("api_version"),
             }
             if isinstance(payload, dict):
                 metadata.update(self._collect_metadata(payload))
@@ -293,6 +295,8 @@ class NodeRedApiConnector(BaseConnector):
                 "auth_login_status_code": auth_response.status_code,
                 "settings_status_code": settings_response.status_code,
                 "base_url": self.client["base_url"],
+                "admin_root": self.config.get("admin_root"),
+                "api_version": self.config.get("api_version"),
             }
             if isinstance(settings_payload, dict):
                 record["runtime_version"] = settings_payload.get("version")
@@ -301,7 +305,15 @@ class NodeRedApiConnector(BaseConnector):
                     record["user"] = settings_payload.get("user")
             if isinstance(auth_payload, dict):
                 record["auth_scheme"] = auth_payload.get("type", "none") if auth_payload else "none"
-            return self.ok(source, "raw", [record], {"api_version": self.config.get("api_version")}, time.time() - start)
+            metadata = {
+                "api_version": self.config.get("api_version"),
+                "preflight_summary": {
+                    "auth_required": bool(auth_payload) if isinstance(auth_payload, dict) else None,
+                    "settings_version": settings_payload.get("version") if isinstance(settings_payload, dict) else None,
+                    "settings_user_present": bool(settings_payload.get("user")) if isinstance(settings_payload, dict) else False,
+                },
+            }
+            return self.ok(source, "raw", [record], metadata, time.time() - start)
         except Exception as exc:
             error_payload = self._error_payload(exc)
             return self.fail(
@@ -366,12 +378,14 @@ class NodeRedApiConnector(BaseConnector):
                 "version": settings_payload.get("version") if isinstance(settings_payload, dict) else None,
                 "httpNodeRoot": settings_payload.get("httpNodeRoot") if isinstance(settings_payload, dict) else None,
                 "user": settings_payload.get("user") if isinstance(settings_payload, dict) else None,
+                "runtime_summary": self._settings_runtime_summary(settings_payload if isinstance(settings_payload, dict) else {}),
             })
             node_sets = self._records_from_payload(nodes_payload, {"operation": "nodes"})
             items.append({
                 "type": "nodes",
                 "source": source,
                 "count": len(node_sets),
+                "module_count": len({record.get("module") or record.get("name") or record.get("module_id") for record in node_sets}),
                 "preview": node_sets[: int(self.config.get("discover_preview_limit", 25))],
             })
             flow_records = self._records_from_payload(flows_payload, {"operation": "flows"})
@@ -706,15 +720,34 @@ class NodeRedApiConnector(BaseConnector):
         if not isinstance(item, dict):
             return {"value": item}
         normalized = dict(item)
-        if query.get("operation") == "flow" and "id" in normalized:
+        operation = query.get("operation")
+        if operation == "flow" and "id" in normalized:
             normalized.setdefault("flow_id", normalized.get("id"))
-        if query.get("operation") in {"flows", "flow"} and "label" in normalized and "name" not in normalized:
-            normalized["name"] = normalized.get("label")
-        if query.get("operation") in {"nodes", "module", "module_set"} or (
+        if operation in {"flows", "flow"}:
+            if "id" in normalized:
+                normalized.setdefault("flow_id", normalized.get("id"))
+            if "label" in normalized and "name" not in normalized:
+                normalized["name"] = normalized.get("label")
+            if normalized.get("z") is not None and "tab_id" not in normalized:
+                normalized["tab_id"] = normalized.get("z")
+            if normalized.get("type") == "tab":
+                normalized.setdefault("flow_kind", "tab")
+            elif str(normalized.get("type", "")).startswith("subflow"):
+                normalized.setdefault("flow_kind", "subflow")
+            elif normalized.get("z") is not None:
+                normalized.setdefault("flow_kind", "node")
+            if "type" in normalized and "node_type" not in normalized:
+                normalized["node_type"] = normalized.get("type")
+            normalized.setdefault("is_config_node", normalized.get("z") in (None, "", []))
+        if operation in {"nodes", "module", "module_set"} or (
             "id" in normalized and ("module" in normalized or "/" in str(normalized.get("id")))
         ):
             if "id" in normalized and "module_id" not in normalized:
                 normalized["module_id"] = normalized.get("id")
+            if "module" not in normalized and normalized.get("module_id"):
+                normalized["module"] = str(normalized.get("module_id")).split("/")[0]
+            if normalized.get("enabled") is not None and "module_enabled" not in normalized:
+                normalized["module_enabled"] = bool(normalized.get("enabled"))
         return normalized
 
     def _collect_metadata(self, payload: Dict[str, Any]) -> Dict[str, Any]:
@@ -726,7 +759,22 @@ class NodeRedApiConnector(BaseConnector):
                 metadata[key] = value
             elif isinstance(value, dict) and key in {"user"}:
                 metadata[key] = value
+            elif isinstance(value, dict) and key in self.SIMPLE_METADATA_KEYS:
+                metadata[key] = value
         return metadata
+
+
+    def _settings_runtime_summary(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        summary: Dict[str, Any] = {}
+        for key in ["version", "httpNodeRoot", "httpAdminRoot", "paletteCategories", "disableEditor", "diagnostics"]:
+            if key in payload:
+                summary[key] = payload.get(key)
+        if isinstance(payload.get("user"), dict):
+            summary["user"] = {
+                "username": payload["user"].get("username"),
+                "permissions": payload["user"].get("permissions"),
+            }
+        return summary
 
     def _ensure_connected(self) -> None:
         if not self.connected or not self.client:

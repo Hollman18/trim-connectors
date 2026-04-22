@@ -3,7 +3,7 @@
   "category": "ot",
   "runtime": "python",
   "entrypoint": "connectors.ot.ethernet_ip.connector:EtherNetIPConnector",
-  "status": "implemented-v2",
+  "status": "implemented-v2-hardened",
   "priority": 1,
   "auth_type": "ip_port",
   "recommended_library": "pycomm3",
@@ -26,24 +26,31 @@
     "tag_upload",
     "reconnect_once",
     "retry_backoff",
+    "domain_passthrough",
+    "runtime_preflight_metadata",
     "stack_risk_metadata",
-    "library_alternatives_metadata"
+    "library_alternatives_metadata",
+    "maturity_metadata",
+    "friendly_error_record_mapping"
   ],
   "domains": [
     "raw",
     "production",
-    "maintenance"
+    "maintenance",
+    "energy",
+    "quality"
   ],
   "notes": [
     "Targets Allen-Bradley / Rockwell Logix-family PLCs through pycomm3",
     "Supports single-tag and multi-tag reads with partial success handling, transient retry, and one-shot reconnect on dropped sessions",
     "Connect uses tag upload by default because LogixDriver read() depends on tag definitions",
     "Reads are bounded by max_read_tags=32 by default to reduce accidental oversized requests",
+    "Read/test/discover now expose preflight_summary plus stack_risk, library_alternatives and maturity metadata in-band",
+    "Error payloads keep friendly tag-level record traces when all requested tags fail",
     "pycomm3 upstream is no longer actively developed",
     "pycomm3 upstream documents official Python support only through 3.10; validate runtime carefully on 3.11+",
     "pycomm3 upstream also states the library is provided as-is and should not be solely relied upon for critical systems",
     "There is no clearly superior drop-in Python replacement to pycomm3 for the current Logix-focused scope; pylogix and cpppo are only partial alternatives with different trade-offs",
-    "This connector now exposes explicit stack_risk, library_alternatives, and maturity metadata in runtime responses so guarded status is visible in-band",
-    "Real production maturity still depends on validating the target PLC family, firmware, CIP route, and runtime combination in a lab or plant"
+    "Real production maturity still depends on validating the target PLC family, firmware, CIP route, permissions, and runtime combination in a lab or plant"
   ]
 }

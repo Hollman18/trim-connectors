@@ -25,6 +25,7 @@
     "taxonomy_levels",
     "selector_based_topic_building",
     "default_selectors",
+    "include_descendants",
     "topic_tail_segments",
     "namespace_enrichment",
     "dry_run",
@@ -44,7 +45,7 @@
   "notes": [
     "Implements UNS pragmatically as MQTT topic taxonomy, not as a universal semantic model or governance layer.",
     "Reuses the hardened MQTT connector for transport, TLS, retries and payload handling while specializing topic construction and namespace parsing around business selectors.",
-    "Builds topic filters from UNS selectors and enriches records with parsed namespace levels for downstream use.",
+    "Builds topic filters from UNS selectors, including optional descendant matching, and enriches records with parsed namespace levels for downstream use.",
     "Discovery is bounded topic sampling during a subscription window, not an authoritative broker inventory.",
     "Real semantics still depend on the actual enterprise taxonomy, payload contract, ACLs and broker availability."
   ]

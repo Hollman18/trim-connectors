@@ -40,6 +40,7 @@ class ZebraApiConnector(BaseConnector):
     MAX_RESPONSE_BYTES = 1024 * 1024
     SAFE_DO_COMMANDS = {"file.dir"}
     VALID_OPERATIONS = {"getvar", "getvars", "do", "raw_command"}
+    VALID_PROFILE_FIELDS = {"operation", "setting", "settings", "value", "command", "dry_run"}
     DEFAULT_PREFLIGHT_VARS = ["device.unique_id", "apl.name", "ip.addr"]
     DEFAULT_DISCOVER_IDENTITY_VARS = [
         "device.unique_id",
@@ -72,6 +73,7 @@ class ZebraApiConnector(BaseConnector):
         super().__init__()
         self.config: Dict[str, Any] = {}
         self.client: Dict[str, Any] | None = None
+        self._preflight_summary: Dict[str, Any] = {}
 
     def connect(self, config: dict) -> bool:
         try:
@@ -84,6 +86,7 @@ class ZebraApiConnector(BaseConnector):
             self.retry_policy.max_delay_seconds = normalized["retry_max_delay_seconds"]
 
             self.config = normalized
+            self._preflight_summary = {"mode": "dry_run" if normalized["dry_run"] else "configured", "status": "not_run" if normalized["dry_run"] else "pending", "preflight_vars": list(normalized["preflight_vars"])}
             self.client = {
                 "host": normalized["host"],
                 "port": normalized["port"],
@@ -113,6 +116,8 @@ class ZebraApiConnector(BaseConnector):
                 return True
 
             preflight = self._probe_preflight()
+            self._preflight_summary = dict(preflight)
+            self._preflight_summary.update({"mode": "live", "status": "ok"})
             log_event(
                 "info",
                 "zebra_api.connect.preflight_ok",
@@ -131,10 +136,12 @@ class ZebraApiConnector(BaseConnector):
             self.connected = False
             self.client = None
             self.config = {}
+            self._preflight_summary = {}
             return False
 
     def disconnect(self) -> None:
         self.config = {}
+        self._preflight_summary = {}
         super().disconnect()
 
     def test(self) -> dict:
@@ -155,6 +162,7 @@ class ZebraApiConnector(BaseConnector):
                     {
                         "mode": "dry_run",
                         "preflight_vars": list(self.config["preflight_vars"]),
+                        "preflight_summary": dict(self._preflight_summary or {}),
                     },
                     time.time() - start,
                 )
@@ -175,6 +183,7 @@ class ZebraApiConnector(BaseConnector):
                     "mode": "live",
                     "command_prefix": self.config["command_prefix"],
                     "round_trip_elapsed_seconds": preflight["elapsed_seconds"],
+                    "preflight_summary": {**dict(preflight), "mode": "live", "status": "ok"},
                 },
                 time.time() - start,
             )
@@ -199,6 +208,9 @@ class ZebraApiConnector(BaseConnector):
                     {
                         "mode": "dry_run",
                         "request": request,
+                        "query_trace": self._query_trace(effective, request),
+                        "preflight_summary": dict(self._preflight_summary or {}),
+                        **({"profile": effective["profile"]} if effective.get("profile") else {}),
                     },
                     time.time() - start,
                 )
@@ -206,7 +218,7 @@ class ZebraApiConnector(BaseConnector):
             if effective["operation"] == "getvar":
                 response = self._send_command(request["command"], operation="getvar")
                 record = self._record_for_getvar(effective["setting"], response)
-                return self.ok(source, "raw", [record], {"operation": "getvar", "request": request}, time.time() - start)
+                return self.ok(source, "raw", [record], {"operation": "getvar", "request": request, "query_trace": self._query_trace(effective, request), "preflight_summary": dict(self._preflight_summary or {}), **({"profile": effective["profile"]} if effective.get("profile") else {})}, time.time() - start)
 
             if effective["operation"] == "getvars":
                 records = []
@@ -226,7 +238,11 @@ class ZebraApiConnector(BaseConnector):
                     "requested": len(effective["settings"]),
                     "succeeded": len(records),
                     "failed": len(errors),
+                    "query_trace": self._query_trace(effective, request),
+                    "preflight_summary": dict(self._preflight_summary or {}),
                 }
+                if effective.get("profile"):
+                    metadata["profile"] = effective["profile"]
                 if records and errors:
                     return self.partial(
                         source,
@@ -244,7 +260,7 @@ class ZebraApiConnector(BaseConnector):
             if effective["operation"] == "do":
                 response = self._send_command(request["command"], operation="do")
                 record = self._record_for_do(effective["setting"], effective.get("value", ""), response)
-                return self.ok(source, "raw", [record], {"operation": "do", "request": request}, time.time() - start)
+                return self.ok(source, "raw", [record], {"operation": "do", "request": request, "query_trace": self._query_trace(effective, request), "preflight_summary": dict(self._preflight_summary or {}), **({"profile": effective["profile"]} if effective.get("profile") else {})}, time.time() - start)
 
             response = self._send_command(request["command"], operation="raw_command")
             return self.ok(
@@ -256,7 +272,7 @@ class ZebraApiConnector(BaseConnector):
                     "response": response,
                     "response_lines": self._split_lines(response),
                 }],
-                {"operation": "raw_command", "request": request},
+                {"operation": "raw_command", "request": request, "query_trace": self._query_trace(effective, request), "preflight_summary": dict(self._preflight_summary or {}), **({"profile": effective["profile"]} if effective.get("profile") else {})},
                 time.time() - start,
             )
         except Exception as exc:
@@ -296,6 +312,16 @@ class ZebraApiConnector(BaseConnector):
                     "status_vars": self.config["discover_status_vars"],
                     "file_dir_args": self.config["discover_file_dir_args"],
                 },
+                "preflight_summary": dict(self._preflight_summary or {}),
+            })
+            items.append({
+                "type": "discover_summary",
+                "source": source,
+                "preflight_summary": dict(self._preflight_summary or {}),
+                "identity_var_count": len(self.config["discover_identity_vars"]),
+                "network_var_count": len(self.config["discover_network_vars"]),
+                "status_var_count": len(self.config["discover_status_vars"]),
+                "file_dir_probe_count": len(self.config["discover_file_dir_args"]) if self.config.get("discover_include_file_dir") else 0,
             })
             return items
 
@@ -332,6 +358,15 @@ class ZebraApiConnector(BaseConnector):
                     "source": source,
                     "records": file_dir_records,
                 })
+            items.append({
+                "type": "discover_summary",
+                "source": source,
+                "preflight_summary": dict(self._preflight_summary or {}),
+                "identity_var_count": len(self.config["discover_identity_vars"]),
+                "network_var_count": len(self.config["discover_network_vars"]),
+                "status_var_count": len(self.config["discover_status_vars"]),
+                "file_dir_probe_count": len(self.config["discover_file_dir_args"]) if self.config.get("discover_include_file_dir") else 0,
+            })
             return items
         except Exception as exc:
             raise DiscoverError(str(exc), details=self._error_payload(exc))
@@ -377,10 +412,12 @@ class ZebraApiConnector(BaseConnector):
         normalized["safe_do_commands"] = set(self._normalize_string_list(normalized.get("safe_do_commands", sorted(self.SAFE_DO_COMMANDS)), field="safe_do_commands"))
         normalized["allow_raw_command"] = self._coerce_bool(normalized.get("allow_raw_command", True), field="allow_raw_command")
         normalized["allow_dangerous_do"] = self._coerce_bool(normalized.get("allow_dangerous_do", False), field="allow_dangerous_do")
+        normalized["allow_multiline_commands"] = self._coerce_bool(normalized.get("allow_multiline_commands", False), field="allow_multiline_commands")
+        normalized["profiles"] = self._validate_profiles(normalized.get("profiles"))
         return normalized
 
     def _normalize_query(self, query: dict) -> Dict[str, Any]:
-        effective = dict(query or {})
+        effective = self._apply_profile(dict(query or {}))
         effective["dry_run"] = self._coerce_bool(effective.get("dry_run", False), field="dry_run") if "dry_run" in effective else False
         operation = self._optional_string(effective.get("operation") or effective.get("mode")) or "getvar"
         operation = operation.lower()
@@ -414,8 +451,11 @@ class ZebraApiConnector(BaseConnector):
         command = self._optional_string(effective.get("command"))
         if not command:
             raise ConfigError("command is required for operation=raw_command")
-        if any(marker in command.lower() for marker in [" setvar ", '\nsetvar ', '\rsetvar ']):
-            raise ConfigError("raw_command may not include setvar")
+        lowered_command = command.lower()
+        if any(marker in lowered_command for marker in [" setvar ", '\nsetvar ', '\rsetvar ', ' setvar"', ' setvar\'', 'do "device.reset', ' do "reset', '^xa', '^xz']):
+            raise ConfigError("raw_command contains blocked write/reset content")
+        if not self.config.get("allow_multiline_commands", False) and any(ch in command for ch in ('\n', '\r')):
+            raise ConfigError("raw_command may not include newlines unless allow_multiline_commands=true")
         effective["command"] = command
         return effective
 
@@ -534,6 +574,7 @@ class ZebraApiConnector(BaseConnector):
         }
         if setting == "file.dir":
             record["entries"] = self._parse_file_dir(lines)
+            record["entry_count"] = len(record["entries"])
         return record
 
     def _dry_run_records(self, query: Dict[str, Any], request: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -593,6 +634,28 @@ class ZebraApiConnector(BaseConnector):
             return "\r\n"
         return text.encode("utf-8").decode("unicode_escape")
 
+    def _apply_profile(self, query: Dict[str, Any]) -> Dict[str, Any]:
+        profile_name = query.get("profile")
+        if not profile_name:
+            return dict(query or {})
+        profiles = self.config.get("profiles") or {}
+        if profile_name not in profiles:
+            raise ConfigError(f"Unknown profile: {profile_name}")
+        merged = dict(profiles[profile_name])
+        merged.update(dict(query or {}))
+        merged["profile"] = str(profile_name)
+        return merged
+
+    def _query_trace(self, query: Dict[str, Any], request: Dict[str, Any]) -> Dict[str, Any]:
+        return {
+            "operation": query.get("operation"),
+            "profile": query.get("profile"),
+            "setting": query.get("setting"),
+            "settings_count": len(query.get("settings") or []),
+            "value_present": query.get("value") not in (None, ""),
+            "command_preview": (request.get("command") or "")[:200],
+        }
+
     def _parse_endpoint(self, endpoint: str) -> Tuple[str, int]:
         text = endpoint.strip()
         if text.startswith("tcp://"):
@@ -601,6 +664,21 @@ class ZebraApiConnector(BaseConnector):
             host, port_text = text.rsplit(":", 1)
             return host.strip("[]"), int(port_text)
         return text.strip("[]"), self.DEFAULT_PORT
+
+    def _validate_profiles(self, value: Any) -> Dict[str, Dict[str, Any]]:
+        if value in (None, ""):
+            return {}
+        if not isinstance(value, dict):
+            raise ConfigError("profiles must be an object keyed by profile name")
+        out: Dict[str, Dict[str, Any]] = {}
+        for name, profile in value.items():
+            if not isinstance(profile, dict):
+                raise ConfigError(f"profile {name} must be an object")
+            unknown = sorted(set(profile.keys()) - self.VALID_PROFILE_FIELDS)
+            if unknown:
+                raise ConfigError(f"profile {name} contains unsupported fields: {', '.join(unknown)}")
+            out[str(name)] = dict(profile)
+        return out
 
     def _ensure_configured(self) -> None:
         if not self.connected or not self.config:

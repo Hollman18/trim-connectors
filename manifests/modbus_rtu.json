@@ -8,7 +8,7 @@
   "auth_type": "linked",
   "recommended_library": "pymodbus",
   "license_status": "approved",
-  "compatibility_status": "local-ready",
+  "compatibility_status": "local_validated",
   "network_requirements": [
     "Local serial device or serial-over-IP endpoint exposed through a runtime-supported serial URL",
     "Physical RS-485 wiring or an equivalent serial gateway when validating against real devices"
@@ -28,7 +28,9 @@
     "bitmask_flags",
     "serial_rtu",
     "dry_run",
-    "retry_on_transient_errors"
+    "retry_on_transient_errors",
+    "preflight_summary",
+    "query_trace"
   ],
   "domains": [
     "raw",

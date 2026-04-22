@@ -74,6 +74,8 @@ class TestCanbusCanopenConnector(unittest.TestCase):
         self.assertEqual(payload["status"], "ok")
         self.assertEqual(len(payload["data"]["records"]), 2)
         self.assertEqual(payload["data"]["metadata"]["mode"], "dry_run")
+        self.assertEqual(payload["data"]["metadata"]["record_count"], 2)
+        self.assertEqual(payload["data"]["metadata"]["query_trace"]["mode"], "raw")
 
     def test_raw_read_filters_messages(self):
         fake = FakeCanClient(
@@ -133,6 +135,7 @@ class TestCanbusCanopenConnector(unittest.TestCase):
 
         self.assertEqual(payload["status"], "ok")
         self.assertEqual(payload["data"]["records"][0]["decoded"], 0x1234)
+        self.assertEqual(payload["data"]["metadata"]["record_count"], 1)
         self.assertEqual(fake.sdo_calls[0]["node_id"], 4)
 
     def test_live_read_reconnects_once_after_transient_failure(self):
@@ -168,6 +171,7 @@ class TestCanbusCanopenConnector(unittest.TestCase):
 
         self.assertEqual(items[0]["type"], "notes")
         self.assertTrue(any(item["type"] == "supported_interfaces" for item in items))
+        self.assertTrue(any(item["type"] == "preflight" for item in items))
         self.assertTrue(any(item["type"] == "canopen_nodes" and item.get("count") == 2 for item in items))
 
 

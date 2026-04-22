@@ -34,6 +34,7 @@
     "Structured reads build read-only Flux with range/measurement/field/tag filters, optional aggregateWindow, pivot, sorting and limit.",
     "Raw Flux is allowed only with read-only guardrails; write/side-effect operations such as to(), experimental.to(), monitor.notify() and http.post() are blocked.",
     "Discovery uses buckets plus Flux schema.measurements/measurementFieldKeys/measurementTagKeys and therefore depends on real bucket visibility and token scopes.",
+    "Discovery enriches each bucket with runtime-facing metadata such as bucket_id, org_id, retention_rules and bucket_visible when the token can see them.",
     "Live validation still requires a reachable InfluxDB v2/Cloud endpoint, real token, org, bucket and measurement data."
   ]
 }

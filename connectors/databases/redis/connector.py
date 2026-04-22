@@ -4,6 +4,7 @@ import importlib
 import json
 import time
 from typing import Any, Dict, List, Optional, Sequence, Tuple
+from urllib.parse import parse_qs, urlparse
 
 from core.auth_manager import AuthManager
 from core.base_connector import BaseConnector
@@ -254,6 +255,35 @@ class RedisConnector(BaseConnector):
             return [self._decode(v) for v in value]
         return value
 
+    def _source_metadata(self, config: Dict[str, Any]) -> Tuple[str, Dict[str, Any]]:
+        if config.get("url"):
+            parsed = urlparse(config["url"])
+            host = parsed.hostname or parsed.netloc or "redis-url"
+            port = parsed.port or (6380 if parsed.scheme == "rediss" else self.DEFAULT_PORT)
+            db = config.get("db", self.DEFAULT_DB)
+            path = (parsed.path or "").strip("/")
+            if path:
+                try:
+                    db = int(path.split("/")[0])
+                except ValueError:
+                    pass
+            query = parse_qs(parsed.query or "")
+            ssl_enabled = parsed.scheme == "rediss" or self._parse_bool(query.get("ssl", [config.get("ssl", False)])[0], default=False)
+            return host, {
+                "port": port,
+                "db": db,
+                "ssl": ssl_enabled,
+                "mode": "streams",
+                "transport": "url",
+            }
+        return config.get("host") or "redis-host", {
+            "port": config.get("port", self.DEFAULT_PORT),
+            "db": config.get("db", self.DEFAULT_DB),
+            "ssl": config.get("ssl", False),
+            "mode": "streams",
+            "transport": "host_port",
+        }
+
     def _normalize_entry(self, stream: str, item: Any) -> Dict[str, Any]:
         if not isinstance(item, (list, tuple)) or len(item) != 2:
             raise ReadError("Unexpected Redis stream entry format")
@@ -299,17 +329,12 @@ class RedisConnector(BaseConnector):
         self._connect_config = {}
         try:
             config = self._normalize_config(config)
-            source_host = config.get("url") or config.get("host")
+            source_host, source_extra = self._source_metadata(config)
             self.source(
                 host=source_host,
                 source_type="database",
                 vendor="redis",
-                extra={
-                    "port": config.get("port", self.DEFAULT_PORT),
-                    "db": config.get("db", self.DEFAULT_DB),
-                    "ssl": config.get("ssl", False),
-                    "mode": "streams",
-                },
+                extra=source_extra,
             )
             if config.get("dry_run", False):
                 self.connected = True
@@ -537,6 +562,16 @@ class RedisConnector(BaseConnector):
                     groups = self._decode(self.client.xinfo_groups(stream))
                 except Exception as exc:
                     raise DiscoverError(f"Discovery failed for stream '{stream}': {exc}") from exc
+                first_entry = info.get("first-entry")
+                last_entry = info.get("last-entry")
+                normalized_first = self._normalize_entry(stream, first_entry) if first_entry else None
+                normalized_last = self._normalize_entry(stream, last_entry) if last_entry else None
+                consumer_count = 0
+                for group in groups:
+                    try:
+                        consumer_count += int(group.get("consumers", 0) or 0)
+                    except Exception:
+                        pass
                 items.append(
                     {
                         "type": "stream",
@@ -545,10 +580,12 @@ class RedisConnector(BaseConnector):
                         "radix_tree_keys": info.get("radix-tree-keys"),
                         "radix_tree_nodes": info.get("radix-tree-nodes"),
                         "groups": groups,
+                        "group_count": len(groups),
+                        "consumer_count": consumer_count,
                         "last_generated_id": info.get("last-generated-id"),
                         "entries_added": info.get("entries-added"),
-                        "first_entry": self._decode(info.get("first-entry")),
-                        "last_entry": self._decode(info.get("last-entry")),
+                        "first_entry": normalized_first,
+                        "last_entry": normalized_last,
                     }
                 )
             log_event("info", "redis.discover.ok", connector=self.connector_id, source=self._last_source, metadata={"stream_count": len(items)})

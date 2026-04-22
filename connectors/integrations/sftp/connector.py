@@ -213,6 +213,19 @@ class SFTPConnector(BaseConnector):
                 records, metadata = self._read_stat(effective)
             else:
                 records, metadata = self._read_file(effective)
+            if metadata.get("truncated"):
+                return self.partial(
+                    source,
+                    "raw",
+                    records,
+                    metadata,
+                    time.time() - start,
+                    error={
+                        "code": "read_truncated",
+                        "message": "SFTP read result was truncated by configured limits",
+                        "details": metadata,
+                    },
+                )
             return self.ok(source, "raw", records, metadata, time.time() - start)
         except Exception as exc:
             error_payload = self._error_payload(exc)
@@ -337,6 +350,7 @@ class SFTPConnector(BaseConnector):
             "path": query["path"],
             "entry_count": len(entries),
             "returned_count": len(records),
+            "truncated": len(entries) > limit,
         }
         return records, metadata
 

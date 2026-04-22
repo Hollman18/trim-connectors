@@ -229,7 +229,11 @@ class DNP3Connector(BaseConnector):
                         "mode": "dry_run",
                         "transport": self.config.get("transport"),
                         "request_count": len(requests),
+                        "record_count": len(records),
                         "profile": effective.get("profile"),
+                        "session": self._session_summary(),
+                        "addressing": self._query_trace(requests),
+                        "preflight_summary": self._preflight_summary(),
                     },
                     time.time() - start,
                 )
@@ -247,11 +251,15 @@ class DNP3Connector(BaseConnector):
             metadata = {
                 "transport": self.config.get("transport"),
                 "request_count": len(requests),
+                "record_count": len(records),
                 "successful_reads": len(records),
                 "failed_reads": len(issues),
                 "profile": effective.get("profile"),
                 "master_address": self.config.get("master_address"),
                 "outstation_address": self.config.get("outstation_address"),
+                "session": self._session_summary(),
+                "addressing": self._query_trace(requests),
+                "preflight_summary": self._preflight_summary(),
             }
             elapsed = time.time() - start
             if records and issues:
@@ -294,7 +302,12 @@ class DNP3Connector(BaseConnector):
                         "master_address": self.config.get("master_address"),
                         "outstation_address": self.config.get("outstation_address"),
                     }],
-                    {"mode": "dry_run", "profiles": sorted(self.config.get("profiles", {}).keys())},
+                    {
+                        "mode": "dry_run",
+                        "profiles": sorted(self.config.get("profiles", {}).keys()),
+                        "session": self._session_summary(),
+                        "preflight_summary": self._preflight_summary(),
+                    },
                     time.time() - start,
                 )
             self._ensure_connected()
@@ -310,7 +323,7 @@ class DNP3Connector(BaseConnector):
                     "outstation_address": self.config.get("outstation_address"),
                     "health": health.get("status", "ok"),
                 }],
-                {"protocol": "dnp3", "health": health},
+                {"protocol": "dnp3", "health": health, "session": self._session_summary(), "preflight_summary": self._preflight_summary()},
                 time.time() - start,
             )
         except Exception as exc:
@@ -354,6 +367,33 @@ class DNP3Connector(BaseConnector):
             "available_profiles": sorted(self.config.get("profiles", {}).keys()) if self.config else [],
             "note": "Profiles are the realistic way to package known point maps for repeatable reads.",
         })
+        items.append({
+            "type": "session_semantics",
+            "source": source,
+            "transport": self.config.get("transport") if self.config else "tcp",
+            "addressing": {
+                "master_address": self.config.get("master_address") if self.config else 1,
+                "outstation_address": self.config.get("outstation_address") if self.config else 1024,
+                "point_identity": ["group/index", "point_type/index", "variation optional", "class optional"],
+            },
+            "read_semantics": [
+                "Reads expect a known outstation map; query metadata echoes group/index/type/class for traceability.",
+                "Variation is treated as a caller hint and returned back in records when supplied by request or runtime.",
+                "Dry-run validates request shape and addressing semantics but does not prove outstation interoperability.",
+            ],
+        })
+        items.append({
+            "type": "preflight_summary",
+            "source": source,
+            **self._preflight_summary(),
+        })
+        items.append({
+            "type": "limitations",
+            "automatic_unknown_point_discovery": False,
+            "controls_or_writes": False,
+            "secure_authentication_modeled_here": False,
+            "runtime_dependency": "pydnp3/opendnp3 bindings plus real outstation validation still required for live sessions",
+        })
         if self.config.get("dry_run"):
             items.append({
                 "type": "dry_run_preview",
@@ -363,6 +403,43 @@ class DNP3Connector(BaseConnector):
                 ],
             })
         return items
+
+
+    def _session_summary(self) -> Dict[str, Any]:
+        return {
+            "transport": self.config.get("transport"),
+            "target": self.config.get("host") or self.config.get("serial_port"),
+            "port": self.config.get("port"),
+            "master_address": self.config.get("master_address"),
+            "outstation_address": self.config.get("outstation_address"),
+            "integrity_poll_on_connect": bool(self.config.get("integrity_poll_on_connect", False)),
+            "connected": bool(self.connected),
+            "dry_run": bool(self.config.get("dry_run", False)),
+        }
+
+    def _preflight_summary(self) -> Dict[str, Any]:
+        return {
+            "mode": "config_only" if not self.connected or self.config.get("dry_run") else "runtime_open",
+            "dependency_runtime": "pydnp3/opendnp3 bindings required for live sessions",
+            "dependency_available": hasattr(self.client, "read_points") if self.client and not isinstance(self.client, dict) else bool(self.config.get("dry_run")),
+            "addressing_ready": bool(self.config.get("master_address") is not None and self.config.get("outstation_address") is not None),
+            "known_profiles": sorted(self.config.get("profiles", {}).keys()),
+        }
+
+    def _query_trace(self, requests: List[Dict[str, Any]]) -> Dict[str, Any]:
+        groups = sorted({int(item["group"]) for item in requests})
+        types = sorted({str(item["point_type"]) for item in requests})
+        variations = sorted({int(item["variation"]) for item in requests if item.get("variation") is not None})
+        classes = sorted({int(item["class"]) for item in requests if item.get("class") is not None})
+        return {
+            "request_count": len(requests),
+            "indexes": [int(item["index"]) for item in requests],
+            "groups": groups,
+            "point_types": types,
+            "variations": variations,
+            "classes": classes,
+            "named_points": [item["name"] for item in requests],
+        }
 
     def _build_client(self, config: Dict[str, Any]):
         factory = self.client_factory or DNP3LiveClient

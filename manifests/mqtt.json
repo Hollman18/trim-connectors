@@ -29,7 +29,8 @@
     "credential_auth",
     "websocket_path",
     "retry_backoff",
-    "dry_run"
+    "dry_run",
+    "runtime_preflight_discover"
   ],
   "domains": [
     "raw",
@@ -38,6 +39,7 @@
   ],
   "notes": [
     "Bounded subscribe/collect/unsubscribe read model",
+    "Discover is runtime preflight/advisory rather than broker catalog enumeration",
     "Auto payload normalization for JSON/text/binary with explicit mode control",
     "Optional post-subscription filters supported for topic regex and JSON/text payload matching",
     "TLS, credential auth, websocket path and reconnect guardrails supported",

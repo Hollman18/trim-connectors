@@ -8,7 +8,7 @@
   "auth_type": "ip_port",
   "recommended_library": "fins",
   "license_status": "approved",
-  "compatibility_status": "probable",
+  "compatibility_status": "local_validated_remote_pending",
   "network_requirements": [
     "udp/9600 or tcp/9600 to reachable Omron PLC or gateway"
   ],
@@ -30,7 +30,9 @@
     "dry_run",
     "structured_config_validation",
     "retry_on_transient_errors",
-    "reconnect_on_read_failure"
+    "reconnect_on_read_failure",
+    "preflight_summary",
+    "query_trace"
   ],
   "domains": [
     "raw",

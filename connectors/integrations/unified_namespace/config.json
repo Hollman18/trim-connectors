@@ -33,6 +33,7 @@
     "namespace_roots",
     "taxonomy_levels",
     "default_selectors",
+    "include_descendants",
     "default_qos",
     "discovery_topics",
     "discovery_timeout_seconds",

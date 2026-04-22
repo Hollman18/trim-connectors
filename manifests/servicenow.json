@@ -29,7 +29,10 @@
     "pagination",
     "dry_run",
     "structured_http_error_mapping",
-    "retry_backoff"
+    "retry_backoff",
+    "profiles",
+    "request_url_metadata",
+    "table_dictionary_describe"
   ],
   "domains": [
     "raw",

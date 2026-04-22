@@ -217,6 +217,32 @@ class TestSAPBusinessOneConnector(unittest.TestCase):
             })
         self.assertFalse(ok)
 
+    def test_connect_preflight_uses_healthcheck(self):
+        calls = []
+        with patch("connectors.erp.sap_business_one.connector.requests.Session.post") as mock_post, patch(
+            "connectors.erp.sap_business_one.connector.requests.Session.request"
+        ) as mock_request:
+            mock_post.return_value = FakeResponse(json_data={"SessionId": "abc123", "SessionTimeout": 30, "Version": "10.0"})
+            mock_request.side_effect = lambda method, url, **kwargs: calls.append({"method": method, "url": url}) or FakeResponse(headers={"Content-Type": "application/xml"}, text="<edmx:Edmx/>")
+            ok = self.connector.connect({
+                "base_url": "https://sapb1.example.com:50000",
+                "auth_mode": "service_layer_login",
+                "company_db": "SBODEMOUS",
+                "username": "manager",
+                "password": "secret",
+                "connect_preflight": True,
+            })
+        self.assertTrue(ok)
+        self.assertEqual(calls[0]["method"], "GET")
+        self.assertTrue(calls[0]["url"].endswith("/$metadata"))
+
+    def test_test_returns_last_connect_error(self):
+        self.connector._last_connect_error = {"code": "auth_error", "message": "bad login", "details": {"status_code": 401}}
+        payload = self.connector.test()
+        self.assertEqual(payload["status"], "error")
+        self.assertEqual(payload["error"]["code"], "auth_error")
+        self.assertEqual(payload["error"]["message"], "bad login")
+
 
 if __name__ == "__main__":
     unittest.main()

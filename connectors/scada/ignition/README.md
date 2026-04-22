@@ -12,12 +12,12 @@ Este conector **no intenta hablar con APIs Java internas del gateway ni con scri
 
 ## Qué implementa
 - `connect()` con validación robusta de config, auth y endpoints
-- `test()` con chequeo de reachability del gateway (`/StatusPing`) y healthcheck HTTP opcional del proyecto Web Dev
+- `test()` con chequeo de reachability del gateway (`/StatusPing`), healthcheck HTTP opcional del proyecto Web Dev y resumen de endpoints/preflight
 - `read()` para:
   - lectura actual de tags (`operation=current`)
   - histórico (`operation=history`)
   - petición HTTP custom (`operation=request`)
-- `discover()` con browse remoto si existe endpoint de browse, o resumen honesto de limitaciones/configuración si no existe
+- `discover()` con browse remoto si existe endpoint de browse, o resumen honesto de limitaciones/configuración si no existe, incluyendo `endpoint_summary`
 - retries, mapeo estructurado de errores HTTP, redacción de secretos en logs y `dry_run`
 
 ## Runtime elegido

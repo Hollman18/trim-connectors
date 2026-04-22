@@ -167,7 +167,21 @@ class TestCognexVisionConnector(unittest.TestCase):
         })
         self.assertEqual(payload["status"], "ok")
         self.assertEqual(payload["data"]["metadata"]["request"]["headers"]["Authorization"], "***")
+        self.assertEqual(payload["data"]["metadata"]["query_trace"]["operation"], "request")
+        self.assertEqual(payload["data"]["metadata"]["preflight_summary"]["status"], "not_run")
         validate_payload(payload)
+
+    def test_read_request_blocks_absolute_urls_by_default(self):
+        self.connector.connect({
+            "base_url": "https://cognex.local",
+            "dry_run": True,
+        })
+        payload = self.connector.read({
+            "operation": "request",
+            "path": "https://other-host.local/api/results",
+        })
+        self.assertEqual(payload["status"], "error")
+        self.assertEqual(payload["error"]["code"], "config_error")
 
     def test_read_maps_auth_error(self):
         fake_session = FakeSession(responses=[

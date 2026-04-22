@@ -1,10 +1,19 @@
 {
   "connector_id": "acumatica",
   "auth_type": "credentials",
-  "timeout_seconds": 10,
+  "timeout_seconds": 20,
   "required_fields": [
-    "host",
+    "base_url",
     "username",
     "password"
+  ],
+  "optional_fields": [
+    "company",
+    "branch",
+    "locale",
+    "entity_path",
+    "odata_path",
+    "profiles",
+    "dry_run"
   ]
 }

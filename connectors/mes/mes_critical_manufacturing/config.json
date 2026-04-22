@@ -20,6 +20,9 @@
     "default_root": "CDM",
     "verify_tls": true,
     "default_limit": 100,
-    "max_pages": 10
+    "max_pages": 10,
+    "preflight_on_connect": true,
+    "preflight_operation": "service_document",
+    "connect_timeout_seconds": 10
   }
 }

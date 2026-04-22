@@ -214,8 +214,25 @@ class CanaryHistorianConnector(BaseConnector):
             metadata = {
                 "operation": effective["operation"],
                 "requested_tags": len(tags),
+                "resolved_tags": list(tags),
                 "record_count": len(records),
                 "aggregate_name": effective.get("aggregate_name"),
+                "aggregate_interval": effective.get("aggregate_interval"),
+                "start_time": effective.get("start_time"),
+                "end_time": effective.get("end_time"),
+                "relative_range": {
+                    "hours": effective.get("range_hours"),
+                    "minutes": effective.get("range_minutes"),
+                    "seconds": effective.get("range_seconds"),
+                },
+                "tag_resolution": {
+                    "path": effective.get("path"),
+                    "search": effective.get("search"),
+                    "deep": effective.get("deep"),
+                    "max_size": effective.get("max_size"),
+                    "browse_assisted": bool((effective.get("path") or effective.get("search")) and not effective.get("tags")),
+                },
+                "request_url": self.client["tag_data_url"],
                 "continuation": payload.get("continuation") if isinstance(payload, dict) else None,
                 "api_status": payload.get("statusCode") if isinstance(payload, dict) else None,
             }

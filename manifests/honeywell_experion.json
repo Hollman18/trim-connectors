@@ -11,7 +11,8 @@
   "compatibility_status": "local_validated_remote_pending",
   "network_requirements": [
     "TCP to the Honeywell Experion OPC UA endpoint (typically opc.tcp://HOST:4840 unless the deployment uses a different port)",
-    "Reachable certificate/trust chain when secure OPC UA endpoints are enabled"
+    "Reachable certificate/trust chain when secure OPC UA endpoints are enabled",
+    "Optional shared/local access to exported Honeywell point catalogs in CSV or JSON format"
   ],
   "sdk_requirements": [
     "Python package asyncua"
@@ -26,12 +27,16 @@
     "opcua_security_modes",
     "certificate_auth_optional",
     "point_name_aliases",
+    "point_path_resolution",
+    "csv_catalog_support",
+    "json_catalog_support",
     "profiles",
     "partial_results",
     "reconnect_on_transient_failure",
     "discover_depth_limits",
     "discover_node_limits",
-    "sanitized_logging"
+    "sanitized_logging",
+    "metadata_enriched_records"
   ],
   "domains": [
     "raw",
@@ -43,6 +48,7 @@
   "notes": [
     "Implemented as a specialized Honeywell-facing OPC UA connector because standard OPC UA is the most realistic northbound integration path that can be completed locally in this repo.",
     "Scope is intentionally limited to Experion deployments that expose a standard OPC UA endpoint; this does not claim support for every proprietary Honeywell interface.",
+    "Optional CSV/JSON point catalogs are supported for point-name/alias to node-id resolution and richer result metadata, but they do not replace the live OPC UA path.",
     "Historian-native APIs, alarms/events, writes/commands, deployment-specific namespace mapping and real credential validation remain outside the local implementation boundary.",
     "Only real-environment validation remains pending: live endpoint reachability, credentials, certificates and actual point/node mapping."
   ]

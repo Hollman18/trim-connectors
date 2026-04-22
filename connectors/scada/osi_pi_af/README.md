@@ -46,6 +46,8 @@ Why:
 - `discover`: notes, config, AF server inventory, AF database inventory, element inventory, attribute inventory, optional search results
 - AF attribute path -> `WebId` resolution
 - retries, transient/permanent error mapping, safe logging, dry-run support
+- AF-scope metadata in `test()`/`discover()` so downstream runtime can trace AF server/database/element assumptions
+- per-record target trace metadata inherited from the PI Web API base implementation
 
 ## Not covered here
 - PI AF SDK / Windows-native AF client APIs

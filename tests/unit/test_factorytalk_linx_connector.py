@@ -140,6 +140,7 @@ class TestFactoryTalkLinxConnector(unittest.TestCase):
         self.assertEqual(self.c._last_source["vendor"], "rockwell_automation")
         self.assertEqual(self.c._last_source["product"], "factorytalk_linx")
         self.assertEqual(self.c._last_source["integration"], "northbound_opcua")
+        self.assertEqual(self.c.config["preflight_summary"]["mode"], "dry_run")
 
     def test_connect_rejects_non_opcua_scope(self):
         ok = self.c.connect({
@@ -241,6 +242,8 @@ class TestFactoryTalkLinxConnector(unittest.TestCase):
         self.assertEqual(payload["data"]["records"][0]["test"], "connected")
         self.assertEqual(payload["source"]["vendor"], "rockwell_automation")
         self.assertEqual(payload["source"]["product"], "factorytalk_linx")
+        self.assertEqual(payload["data"]["metadata"]["scope"], "factorytalk_linx_opcua")
+        self.assertIn("preflight_summary", payload["data"]["metadata"])
         validate_payload(payload)
 
     def test_discover_dry_run_explains_linx_scope(self):
@@ -253,6 +256,7 @@ class TestFactoryTalkLinxConnector(unittest.TestCase):
         self.assertIn("northbound OPC UA exposure", items[0]["relation"][0])
         self.assertEqual(items[1]["type"], "browse_preview")
         self.assertEqual(items[1]["metadata"]["mode"], "dry_run")
+        self.assertIn("preflight_summary", items[1]["metadata"])
 
     def test_discover_live_browses_tree(self):
         self.assertTrue(self.c.connect({"host": "linx.local", "dry_run": True, "browse_root_node_ids": ["i=85"], "browse_max_depth": 2}))

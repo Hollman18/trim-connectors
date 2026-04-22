@@ -216,10 +216,20 @@ class GooglePubSubConnector(BaseConnector):
         try:
             if not self.connected:
                 return [{"hint": "Connect first to enumerate topics and subscriptions."}]
+            project_id = self._config.get("project_id")
+            scope = {
+                "entity_type": "scope",
+                "project_id": project_id,
+                "configured_topic": self._config.get("topic") or None,
+                "configured_subscription": self._config.get("subscription") or None,
+                "connect_check": self._config.get("connect_check", self.DEFAULT_CONNECT_CHECK),
+                "mode": self._last_connect_mode,
+            }
             if self._config.get("dry_run"):
                 topic = self._config.get("topic") or f"projects/{self._config.get('project_id', 'demo-project')}/topics/demo-topic"
                 subscription = self._config.get("subscription") or f"projects/{self._config.get('project_id', 'demo-project')}/subscriptions/demo-subscription"
                 return [
+                    scope,
                     {"entity_type": "topic", "name": topic, "project_id": self._config.get("project_id")},
                     {"entity_type": "subscription", "name": subscription, "topic": topic, "project_id": self._config.get("project_id")},
                 ]
@@ -231,16 +241,26 @@ class GooglePubSubConnector(BaseConnector):
             include_topic_details = bool(self._config.get("include_topic_details", True))
             include_subscription_details = bool(self._config.get("include_subscription_details", True))
             include_topic_subscriptions = bool(self._config.get("include_topic_subscriptions", True))
-            out: List[dict] = []
+            out: List[dict] = [scope]
 
-            topics, _topic_meta = self.with_retry(lambda: list(self._publisher.list_topics(request={"project": project_path, "page_size": max_results})))
+            topics, topic_meta = self.with_retry(lambda: list(self._publisher.list_topics(request={"project": project_path, "page_size": max_results})))
+            subscriptions, sub_meta = self.with_retry(lambda: list(self._subscriber.list_subscriptions(request={"project": project_path, "page_size": max_results})))
+            out.append({
+                "entity_type": "inventory_summary",
+                "project_id": project_id,
+                "topics_returned": min(len(topics), max_results),
+                "subscriptions_returned": min(len(subscriptions), max_results),
+                "discover_max_results": max_results,
+                "topic_retry": topic_meta,
+                "subscription_retry": sub_meta,
+            })
+
             for topic in topics[:max_results]:
                 item = {"entity_type": "topic", "name": getattr(topic, "name", None), "project_id": project_id}
                 if include_topic_details:
                     item.update(self._topic_to_record(topic))
                 out.append(item)
 
-            subscriptions, _sub_meta = self.with_retry(lambda: list(self._subscriber.list_subscriptions(request={"project": project_path, "page_size": max_results})))
             for subscription in subscriptions[:max_results]:
                 item = {"entity_type": "subscription", "name": getattr(subscription, "name", None), "project_id": project_id}
                 if include_subscription_details:
@@ -253,13 +273,22 @@ class GooglePubSubConnector(BaseConnector):
                     candidate_topics.append(self._topic_path(self._config["topic"], project_id))
                 candidate_topics.extend([getattr(topic, "name", None) for topic in topics if getattr(topic, "name", None)])
                 seen = set()
+                relationship_count = 0
                 for topic_name in candidate_topics:
                     if not topic_name or topic_name in seen:
                         continue
                     seen.add(topic_name)
                     linked, _meta = self.with_retry(lambda topic_name=topic_name: list(self._subscriber.list_topic_subscriptions(request={"topic": topic_name, "page_size": max_results})))
                     for sub_name in linked[:max_results]:
+                        if relationship_count >= max_results:
+                            out.append({
+                                "entity_type": "topic_subscription_notice",
+                                "project_id": project_id,
+                                "message": f"topic_subscription discovery limited to first {max_results} relationships",
+                            })
+                            return out
                         out.append({"entity_type": "topic_subscription", "topic": topic_name, "subscription": str(sub_name), "project_id": project_id})
+                        relationship_count += 1
 
             return out
         except Exception as exc:
@@ -296,21 +325,44 @@ class GooglePubSubConnector(BaseConnector):
                 _ack_result, _ack_retry = self.with_retry(lambda: self._subscriber.acknowledge(request={"subscription": subscription_path, "ack_ids": ack_ids}))
                 acked_count = len(ack_ids)
 
-        return self.ok(
-            source,
-            "raw",
-            records,
-            {
-                "operation": "pull",
-                "subscription": subscription_path,
-                "returned_count": len(records),
-                "acked_count": acked_count,
-                "retry": meta,
-                "max_messages": max_messages,
-                "timeout_seconds": timeout_seconds,
-            },
-            time.time() - start,
-        )
+        metadata = {
+            "operation": "pull",
+            "subscription": subscription_path,
+            "returned_count": len(records),
+            "acked_count": acked_count,
+            "retry": meta,
+            "max_messages": max_messages,
+            "timeout_seconds": timeout_seconds,
+            "ack_messages": ack_messages,
+            "data_encoding": query["data_encoding"],
+        }
+        if not records:
+            return self.partial(
+                source,
+                "raw",
+                [],
+                metadata,
+                time.time() - start,
+                error={
+                    "code": "read_empty",
+                    "message": "Pub/Sub pull returned no messages",
+                    "details": metadata,
+                },
+            )
+        if len(records) < max_messages:
+            return self.partial(
+                source,
+                "raw",
+                records,
+                metadata,
+                time.time() - start,
+                error={
+                    "code": "read_partial",
+                    "message": "Pub/Sub pull returned fewer messages than requested",
+                    "details": {"requested": max_messages, "returned": len(records), "subscription": subscription_path},
+                },
+            )
+        return self.ok(source, "raw", records, metadata, time.time() - start)
 
     def _read_subscription(self, query: Dict[str, Any], source: Dict[str, Any], start: float) -> dict:
         subscription_path = self._subscription_path(query.get("subscription"), self._config["project_id"])
@@ -622,6 +674,16 @@ class GooglePubSubConnector(BaseConnector):
             return [self._sanitize_for_log(v, key_name=key_name) for v in value]
         if any(marker in lowered for marker in ("secret", "credential", "token", "private_key")):
             return "***" if value not in (None, "") else value
+        if lowered == "service_account_info":
+            if value in (None, ""):
+                return value
+            if isinstance(value, str):
+                try:
+                    parsed = json.loads(value)
+                except Exception:
+                    return "***"
+                return self._sanitize_for_log(parsed, key_name=lowered)
+            return self._sanitize_for_log(value, key_name=lowered)
         return value
 
     def _coerce_bool(self, value: Any, *, field: str) -> bool:

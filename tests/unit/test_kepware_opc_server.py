@@ -90,6 +90,7 @@ class FakeClient:
         self.disconnect_calls = 0
         self.nodes = {}
         self.endpoints = [FakeEndpoint(url)]
+        self.namespace_array = ["http://opcfoundation.org/UA/", "urn:trim:kepware:test"]
 
     def set_user(self, value):
         self.user = value
@@ -118,6 +119,9 @@ class FakeClient:
 
     def connect_and_get_server_endpoints(self):
         return self.endpoints
+
+    def get_namespace_array(self):
+        return self.namespace_array
 
 
 class TestKepwareOpcServerConnector(unittest.TestCase):
@@ -210,6 +214,7 @@ class TestKepwareOpcServerConnector(unittest.TestCase):
         self.assertEqual(payload["status"], "ok")
         self.assertEqual(payload["data"]["domain"], "production")
         self.assertEqual(payload["data"]["metadata"]["profile"], "line_1")
+        self.assertEqual(payload["data"]["metadata"]["query_node_ids"], ["ns=2;s=Line1.Count"])
         self.assertEqual(payload["data"]["records"][0]["value"], 99)
 
     def test_read_reconnects_after_transient_failure(self):
@@ -246,7 +251,9 @@ class TestKepwareOpcServerConnector(unittest.TestCase):
         validate_payload(payload)
         self.assertEqual(payload["data"]["records"][0]["test"], "connected")
         self.assertEqual(payload["data"]["metadata"]["protocol"], "opcua")
+        self.assertEqual(payload["data"]["metadata"]["server_type"], "kepware_kepserverex")
         self.assertEqual(payload["data"]["records"][0]["endpoint_count"], 1)
+        self.assertEqual(payload["data"]["records"][0]["namespace_count"], 2)
 
     def test_discover_dry_run_explains_kepware_relation(self):
         self.assertTrue(self.c.connect({"host": "10.0.0.15", "dry_run": True}))
@@ -277,6 +284,28 @@ class TestKepwareOpcServerConnector(unittest.TestCase):
         self.assertEqual(browsed[0]["node_id"], "i=85")
         self.assertEqual(browsed[-1]["browse_name"], "Tag1")
         self.assertEqual(items[1]["metadata"]["count"], 3)
+        self.assertEqual(items[1]["metadata"]["server_type"], "kepware_kepserverex")
+
+    def test_discover_honors_discover_max_nodes_limit(self):
+        self.assertTrue(self.c.connect({"host": "10.0.0.15", "dry_run": True, "browse_root_node_ids": ["i=85"], "browse_max_depth": 3, "discover_max_nodes": 2}))
+        self.c.connected = True
+        self.c.config["dry_run"] = False
+
+        tag = FakeNode("ns=2;s=Channel1.Device1.Tag1", value=12, browse_name="Tag1")
+        device = FakeNode("ns=2;s=Device1", browse_name="Device1", node_class="Object", children=[tag])
+        root = FakeNode("i=85", browse_name="Objects", node_class="Object", children=[device])
+        client = FakeClient("opc.tcp://10.0.0.15:49320", 15)
+        client.nodes = {"i=85": root}
+        self.c.client = client
+
+        items = self.c.discover()
+
+        self.assertEqual(len(items[1]["items"]), 2)
+        self.assertEqual(items[1]["metadata"]["discover_max_nodes"], 2)
+
+    def test_connect_with_endpoint_derives_host(self):
+        self.assertTrue(self.c.connect({"endpoint": "opc.tcp://kepware.local:49320", "dry_run": True}))
+        self.assertEqual(self.c.config["host"], "kepware.local")
 
     def test_unknown_profile_returns_config_error(self):
         self.assertTrue(self.c.connect({"host": "10.0.0.15", "dry_run": True}))

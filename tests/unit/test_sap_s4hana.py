@@ -237,6 +237,28 @@ class TestSAPS4HANAConnector(unittest.TestCase):
         self.assertEqual(items[0]["type"], "allowed_functions")
         self.assertEqual(items[1]["type"], "limitations")
 
+    def test_connect_preflight_rfc_calls_test_function(self):
+        fake_conn = FakeRFCConnection()
+        fake_module = types.SimpleNamespace(Connection=lambda **kwargs: fake_conn)
+        with patch("importlib.import_module", return_value=fake_module):
+            ok = self.connector.connect({
+                "transport": "rfc",
+                "ashost": "sap.internal",
+                "sysnr": "00",
+                "client": "100",
+                "user": "trim",
+                "passwd": "secret",
+                "connect_preflight": True,
+            })
+        self.assertTrue(ok)
+        self.assertEqual(fake_conn.calls[0][0], "STFC_CONNECTION")
+
+    def test_test_returns_last_connect_error(self):
+        self.connector._last_connect_error = {"code": "auth_error", "message": "bad auth", "details": {"status_code": 401}}
+        payload = self.connector.test()
+        self.assertEqual(payload["status"], "error")
+        self.assertEqual(payload["error"]["code"], "auth_error")
+
 
 if __name__ == "__main__":
     unittest.main()

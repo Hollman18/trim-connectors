@@ -32,6 +32,7 @@
     "site",
     "asset",
     "dry_run",
+    "preflight_on_connect",
     "max_retries",
     "retry_total_time_budget_seconds",
     "retry_base_delay_seconds",
@@ -41,6 +42,7 @@
   "notes": [
     "Implemented scope is Schneider Electric EcoStruxure exposed northbound through standard OPC UA.",
     "Use endpoint directly when the product-specific OPC UA URL/path is known; otherwise host+port+path can be combined.",
-    "family is metadata plus guidance only; transport remains OPC UA in this implementation."
+    "family is metadata plus guidance only; transport remains OPC UA in this implementation.",
+    "preflight_on_connect controls advisory runtime preflight metadata that helps narrow live validation to endpoint, namespace and trust reality."
   ]
 }

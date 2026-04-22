@@ -33,6 +33,7 @@ class MicrosoftDynamics365FoConnector(BaseConnector):
     def __init__(self) -> None:
         super().__init__()
         self.config: Dict[str, Any] = {}
+        self._last_connect_error: Optional[Dict[str, Any]] = None
 
     def _coerce_int(self, value: Any, *, field: str, default: Optional[int] = None, minimum: Optional[int] = None, maximum: Optional[int] = None) -> int:
         if value in (None, ""):
@@ -86,7 +87,45 @@ class MicrosoftDynamics365FoConnector(BaseConnector):
         normalized["metadata_path"] = str(normalized.get("metadata_path") or "/Metadata/DataEntities").strip() or "/Metadata/DataEntities"
         normalized["service_root_path"] = str(normalized.get("service_root_path") or "/data").strip() or "/data"
         normalized["user_agent"] = str(normalized.get("user_agent") or "trim-d365fo-connector/1.0")
+        normalized["connect_preflight"] = self._coerce_bool(normalized.get("connect_preflight", False), field="connect_preflight", default=False)
+        normalized["profiles"] = self._validate_profiles(normalized.get("profiles"))
         return normalized
+
+    def _apply_profile(self, query: Dict[str, Any]) -> Dict[str, Any]:
+        effective = dict(query or {})
+        profile_name = effective.get("profile")
+        if profile_name in (None, ""):
+            return effective
+        profile = (self.config.get("profiles") or {}).get(str(profile_name))
+        if not profile:
+            raise ConfigError(f"Unknown profile: {profile_name}")
+        merged = dict(profile)
+        for key, value in effective.items():
+            if isinstance(merged.get(key), dict) and isinstance(value, dict):
+                merged[key] = {**merged[key], **value}
+            else:
+                merged[key] = value
+        merged["profile"] = str(profile_name)
+        return merged
+
+    def _validate_profiles(self, profiles: Any) -> Dict[str, Dict[str, Any]]:
+        if profiles in (None, ""):
+            return {}
+        if not isinstance(profiles, dict):
+            raise ConfigError("profiles must be an object keyed by profile name")
+        allowed = {
+            "url", "endpoint", "path", "entity", "key", "params", "select", "filter", "orderby", "expand", "count",
+            "top", "skip", "cross_company", "company", "record_path", "max_pages", "dry_run"
+        }
+        validated: Dict[str, Dict[str, Any]] = {}
+        for name, profile in profiles.items():
+            if not isinstance(profile, dict):
+                raise ConfigError(f"profile {name} must be an object")
+            unknown = sorted(set(profile.keys()) - allowed)
+            if unknown:
+                raise ConfigError(f"profile {name} contains unsupported fields: {', '.join(unknown)}")
+            validated[str(name)] = dict(profile)
+        return validated
 
     def _sanitize(self, payload: Any) -> Any:
         if isinstance(payload, dict):
@@ -296,6 +335,7 @@ class MicrosoftDynamics365FoConnector(BaseConnector):
         self.connected = False
         self.client = None
         self.config = {}
+        self._last_connect_error = None
         try:
             normalized = self._normalize_config(config)
             self.timeout_seconds = normalized["timeout_seconds"]
@@ -333,6 +373,8 @@ class MicrosoftDynamics365FoConnector(BaseConnector):
             }
             self.config = normalized
             self.connected = True
+            if not normalized.get("dry_run", False) and normalized.get("connect_preflight", False):
+                self._preflight_connection()
             log_event(
                 "info",
                 "d365fo.connect.success",
@@ -344,11 +386,12 @@ class MicrosoftDynamics365FoConnector(BaseConnector):
             return True
         except Exception as exc:
             classified = self._classify_exception(exc)
+            self._last_connect_error = {"code": getattr(classified, "code", "connection_error"), "message": str(classified), "details": getattr(classified, "details", {})}
             log_event(
                 "error",
                 "d365fo.connect.failed",
                 connector=self.connector_id,
-                error={"code": getattr(classified, "code", "connection_error"), "message": str(classified), "details": getattr(classified, "details", {})},
+                error=self._last_connect_error,
                 config=self._sanitize(dict(config or {})),
             )
             self.connected = False
@@ -365,19 +408,21 @@ class MicrosoftDynamics365FoConnector(BaseConnector):
             except Exception:
                 pass
         self.config = {}
+        self._last_connect_error = None
         super().disconnect()
 
     def read(self, query: dict) -> dict:
         start = time.time()
         source = self._last_source or self.source(source_type="erp", vendor="microsoft")
         try:
-            if not query.get("dry_run", False) and (not self.connected or not self.client):
+            effective_query = self._apply_profile(dict(query or {}))
+            if not effective_query.get("dry_run", False) and (not self.connected or not self.client):
                 return self.fail(source, "Not connected", time.time() - start, code="not_connected")
 
-            record_path = query.get("record_path")
-            url = self._build_read_url(query)
-            params = self._build_read_params(query)
-            if query.get("dry_run", False):
+            record_path = effective_query.get("record_path")
+            url = self._build_read_url(effective_query)
+            params = self._build_read_params(effective_query)
+            if effective_query.get("dry_run", False):
                 return self.ok(
                     source,
                     "raw",
@@ -386,9 +431,18 @@ class MicrosoftDynamics365FoConnector(BaseConnector):
                     time.time() - start,
                 )
 
-            max_pages = self._coerce_int(query.get("max_pages"), field="max_pages", default=self.config.get("max_pages", self.DEFAULT_MAX_PAGES), minimum=1, maximum=100)
+            max_pages = self._coerce_int(effective_query.get("max_pages"), field="max_pages", default=self.config.get("max_pages", self.DEFAULT_MAX_PAGES), minimum=1, maximum=100)
             records, metadata = self._paginate(url, params, record_path=record_path, max_pages=max_pages)
-            metadata.update({"entity": query.get("entity"), "request_url": self._append_query(url, params)})
+            metadata.update({
+                "entity": effective_query.get("entity"),
+                "request_url": self._append_query(url, params),
+                "record_path": record_path,
+                "query_options": sorted(params.keys()),
+                "cross_company": params.get("cross-company"),
+                "company": effective_query.get("company"),
+            })
+            if effective_query.get("profile"):
+                metadata["profile"] = effective_query["profile"]
             return self.ok(source, "raw", records, metadata, time.time() - start)
         except Exception as exc:
             classified = self._classify_exception(exc)
@@ -405,6 +459,8 @@ class MicrosoftDynamics365FoConnector(BaseConnector):
         source = self._last_source or self.source(source_type="erp", vendor="microsoft")
         try:
             if not self.connected or not self.client:
+                if self._last_connect_error:
+                    return self.fail(source, self._last_connect_error["message"], time.time() - start, code=self._last_connect_error["code"], details=self._last_connect_error["details"])
                 return self.fail(source, "Connection test failed", time.time() - start, code="not_connected")
             if self.config.get("dry_run", False):
                 return self.ok(source, "raw", [{"test": "configured", "mode": "dry_run"}], {}, time.time() - start)
@@ -435,8 +491,12 @@ class MicrosoftDynamics365FoConnector(BaseConnector):
 
     def discover(self) -> list:
         source = self._last_source or self.source(source_type="erp", vendor="microsoft")
+        items: List[dict] = []
+        profiles = sorted((self.config.get("profiles") or {}).keys())
+        if profiles:
+            items.append({"type": "profiles", "source": source, "available_profiles": profiles})
         if not self.connected or not self.client:
-            return [
+            return items or [
                 {
                     "type": "hint",
                     "source": source,
@@ -444,7 +504,6 @@ class MicrosoftDynamics365FoConnector(BaseConnector):
                 }
             ]
 
-        items: List[dict] = []
         try:
             service_root_url = self._odata_url(self.config.get("service_root_path", "/data"))
             service_document = self._request_json("GET", service_root_url, operation="discover_service_root")
@@ -508,3 +567,7 @@ class MicrosoftDynamics365FoConnector(BaseConnector):
                 }
             )
         return items
+
+    def _preflight_connection(self) -> None:
+        service_root_url = self._odata_url(self.config.get("service_root_path", "/data"))
+        self._request_json("GET", service_root_url, operation="connect_preflight")

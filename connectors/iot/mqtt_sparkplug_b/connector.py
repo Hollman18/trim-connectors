@@ -531,6 +531,13 @@ class MqttSparkplugBConnector(MQTTConnector):
                     "device_id": normalized_query.get("device_id"),
                     "message_types": list(normalized_query.get("message_types", [])),
                     "include_state_topic": bool(normalized_query.get("include_state_topic", False)),
+                    "requested_max_messages": int(normalized_query.get("max_messages", 1)),
+                    "received_messages": 1,
+                    "read_timeout_seconds": float(normalized_query.get("read_timeout_seconds", self._read_timeout_seconds)),
+                    "sparkplug_records": 1,
+                    "unmatched_records": 0,
+                    "decoded_metric_total": int(record.get("sparkplug", {}).get("metric_count", 0)),
+                    "observed_entities": 1,
                     "scope": "sparkplug_topic_validation_and_sample_payload",
                 },
                 time.time() - start,
@@ -574,8 +581,12 @@ class MqttSparkplugBConnector(MQTTConnector):
             record = payload["data"]["records"][0]
             record["namespace"] = self._spb_config.get("namespace", self.DEFAULT_NAMESPACE)
             record["read_message_types"] = list(self._spb_config.get("read_message_types", self.DEFAULT_READ_MESSAGE_TYPES))
+            record["discovery_message_types"] = list(self._spb_config.get("discovery_message_types", self.DEFAULT_DISCOVERY_MESSAGE_TYPES))
             record["include_state_topic"] = bool(self._spb_config.get("include_state_topic", False))
+            record["protobuf_decode_mode"] = self._spb_config.get("protobuf_decode_mode", "auto")
             payload["data"]["metadata"]["scope"] = "connectivity_only"
+            payload["data"]["metadata"]["namespace"] = self._spb_config.get("namespace", self.DEFAULT_NAMESPACE)
+            payload["data"]["metadata"]["state_topic_prefix"] = self._spb_config.get("state_topic_prefix", self.DEFAULT_STATE_TOPIC_PREFIX)
         return payload
 
     def discover(self) -> list:
@@ -596,6 +607,9 @@ class MqttSparkplugBConnector(MQTTConnector):
                     "namespace": self._spb_config.get("namespace", self.DEFAULT_NAMESPACE),
                     "discovery_message_types": list(self._spb_config.get("discovery_message_types", self.DEFAULT_DISCOVERY_MESSAGE_TYPES)),
                     "topics": topics,
+                    "include_state_topic": bool(self._spb_config.get("include_state_topic", False)),
+                    "state_topic_prefix": self._spb_config.get("state_topic_prefix", self.DEFAULT_STATE_TOPIC_PREFIX),
+                    "max_discovered_entities": int(self._spb_config.get("max_discovered_entities", 100)),
                     "scope": "simulated",
                     "note": "Dry-run discover validates the Sparkplug topic plan only; it does not inspect a live broker or real protobuf payloads.",
                 }
@@ -674,8 +688,11 @@ class MqttSparkplugBConnector(MQTTConnector):
                 "scope": "bounded_topic_sampling",
                 "namespace": self._spb_config.get("namespace", self.DEFAULT_NAMESPACE),
                 "discovery_message_types": list(self._spb_config.get("discovery_message_types", self.DEFAULT_DISCOVERY_MESSAGE_TYPES)),
+                "include_state_topic": bool(self._spb_config.get("include_state_topic", False)),
+                "state_topic_prefix": self._spb_config.get("state_topic_prefix", self.DEFAULT_STATE_TOPIC_PREFIX),
                 "sample_window_seconds": timeout_seconds,
                 "elapsed_seconds": elapsed,
+                "max_discovered_entities": max_entities,
                 "unique_topics": len(discovered),
                 "topics": discovered,
                 "note": "Discovery samples only Sparkplug topics observed during the bounded subscription window; it is not an authoritative broker catalog.",

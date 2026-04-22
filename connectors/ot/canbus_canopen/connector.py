@@ -323,6 +323,8 @@ class CanbusCanopenConnector(BaseConnector):
                         "profiles": sorted(self.config.get("profiles", {}).keys()),
                         "recommended_live_interface": "socketcan",
                         "local_test_interface": "virtual",
+                        "addressing": self._addressing_summary(),
+                        "preflight_summary": self._preflight_summary("dry_run"),
                     },
                     time.time() - start,
                 )
@@ -344,6 +346,8 @@ class CanbusCanopenConnector(BaseConnector):
                     **meta,
                     "profiles": sorted(self.config.get("profiles", {}).keys()),
                     "canopen_enabled": self.config.get("canopen_enabled"),
+                    "addressing": self._addressing_summary(),
+                    "preflight_summary": self._preflight_summary("live"),
                 },
                 time.time() - start,
             )
@@ -368,6 +372,10 @@ class CanbusCanopenConnector(BaseConnector):
                 "preferred": "socketcan",
                 "local_test": "virtual",
                 "other_python_can_backends": ["slcan", "pcan", "kvaser", "ixxat", "vector", "socketcand"],
+            },
+            {
+                "type": "preflight",
+                "summary": self._preflight_summary("dry_run" if self.config.get("dry_run") else "live"),
             },
             {
                 "type": "supported_read_modes",
@@ -426,6 +434,48 @@ class CanbusCanopenConnector(BaseConnector):
         factory = self.client_factory or CanBusLiveClient
         return factory(config)
 
+    def _preflight_summary(self, mode: str) -> Dict[str, Any]:
+        return {
+            "mode": mode,
+            "executed": True,
+            "connected": bool(self.connected and self.client) if mode == "live" else bool(self.config.get("dry_run", False)),
+            "interface": self.config.get("interface"),
+            "channel": self.config.get("channel"),
+            "bitrate": self.config.get("bitrate"),
+            "fd": self.config.get("fd"),
+            "canopen_enabled": self.config.get("canopen_enabled"),
+            "profile_count": len(self.config.get("profiles", {})),
+            "limitations": [
+                "Raw CAN is not self-describing and does not provide a universal browse model.",
+                "Real validation still depends on a live bus, correct bitrate and real traffic or CANopen nodes.",
+            ],
+        }
+
+    def _addressing_summary(self) -> Dict[str, Any]:
+        return {
+            "interface": self.config.get("interface"),
+            "channel": self.config.get("channel"),
+            "bitrate": self.config.get("bitrate"),
+            "fd": self.config.get("fd"),
+            "can_filters": self.config.get("can_filters"),
+            "object_dictionary": self.config.get("object_dictionary"),
+        }
+
+    def _query_trace(self, query: Dict[str, Any], *, mode: str) -> Dict[str, Any]:
+        trace: Dict[str, Any] = {
+            "mode": mode,
+            "profile": query.get("profile"),
+            "timeout_seconds": query.get("timeout_seconds", self.config.get("read_timeout_seconds")),
+        }
+        for key in ("max_messages", "arbitration_id", "arbitration_ids", "extended", "node_id", "index", "subindex", "datatype"):
+            if key in query:
+                trace[key] = query.get(key)
+        if isinstance(query.get("requests"), list):
+            trace["request_count"] = len(query.get("requests") or [])
+        if query.get("can_filters") is not None:
+            trace["filters"] = self._sanitize_for_log(query.get("can_filters"))
+        return trace
+
     def _read_raw(self, query: Dict[str, Any], source: Dict[str, Any], start: float) -> dict:
         timeout_seconds = self._coerce_float(query.get("timeout_seconds", self.config.get("read_timeout_seconds", self.timeout_seconds)), field="timeout_seconds", minimum=0.0)
         max_messages = self._coerce_int(query.get("max_messages", 1), field="max_messages", minimum=1, maximum=1000)
@@ -448,7 +498,7 @@ class CanbusCanopenConnector(BaseConnector):
                     "data_hex": bytes(data).hex(),
                     "channel": self.config.get("channel", "virtual-test"),
                 }, decode_ascii=decode_ascii, quality="simulated"))
-            return self.ok(source, domain, records, {"mode": "dry_run", "read_mode": "raw", "message_count": len(records), "filters": filters}, time.time() - start)
+            return self.ok(source, domain, records, {"mode": "dry_run", "read_mode": "raw", "message_count": len(records), "record_count": len(records), "filters": filters, "query_trace": self._query_trace(query, mode="raw"), "preflight_summary": self._preflight_summary("dry_run"), "addressing": self._addressing_summary()}, time.time() - start)
 
         messages = self._recv_with_reconnect(timeout_seconds=timeout_seconds, max_messages=max_messages)
         filtered = [m for m in messages if self._matches_filters(m, filters)]
@@ -463,7 +513,11 @@ class CanbusCanopenConnector(BaseConnector):
                 "requested_max_messages": max_messages,
                 "received_messages": len(messages),
                 "returned_messages": len(records),
+                "record_count": len(records),
                 "filters": filters,
+                "query_trace": self._query_trace(query, mode="raw"),
+                "preflight_summary": self._preflight_summary("live"),
+                "addressing": self._addressing_summary(),
             },
             time.time() - start,
         )
@@ -473,11 +527,11 @@ class CanbusCanopenConnector(BaseConnector):
         if query.get("dry_run", self.config.get("dry_run", False)):
             raw = bytes([0x11, 0x22, 0x33, 0x44])
             record = self._sdo_record(request, raw, simulated=True)
-            return self.ok(source, request["domain"], [record], {"mode": "dry_run", "read_mode": "canopen_sdo"}, time.time() - start)
+            return self.ok(source, request["domain"], [record], {"mode": "dry_run", "read_mode": "canopen_sdo", "record_count": 1, "query_trace": self._query_trace(query, mode="canopen_sdo"), "preflight_summary": self._preflight_summary("dry_run"), "addressing": self._addressing_summary()}, time.time() - start)
         self._ensure_live_canopen()
         result = self._sdo_read_with_reconnect(request)
         record = self._sdo_record(request, bytes.fromhex(result["raw_hex"]) if result.get("raw_hex") else bytes(result.get("raw_bytes", [])))
-        return self.ok(source, request["domain"], [record], {"mode": "live", "read_mode": "canopen_sdo", "object_dictionary": request.get("object_dictionary")}, time.time() - start)
+        return self.ok(source, request["domain"], [record], {"mode": "live", "read_mode": "canopen_sdo", "object_dictionary": request.get("object_dictionary"), "record_count": 1, "query_trace": self._query_trace(query, mode="canopen_sdo"), "preflight_summary": self._preflight_summary("live"), "addressing": self._addressing_summary()}, time.time() - start)
 
     def _read_canopen_batch(self, query: Dict[str, Any], source: Dict[str, Any], start: float) -> dict:
         requests = query.get("requests")
@@ -487,7 +541,7 @@ class CanbusCanopenConnector(BaseConnector):
         if query.get("dry_run", self.config.get("dry_run", False)):
             records = [self._sdo_record(item, bytes([index + 1, index + 2]), simulated=True) for index, item in enumerate(normalized)]
             domain = records[0]["domain"] if records and all(r["domain"] == records[0]["domain"] for r in records) else "raw"
-            return self.ok(source, domain, records, {"mode": "dry_run", "read_mode": "canopen_batch", "request_count": len(records)}, time.time() - start)
+            return self.ok(source, domain, records, {"mode": "dry_run", "read_mode": "canopen_batch", "request_count": len(records), "record_count": len(records), "query_trace": self._query_trace(query, mode="canopen_batch"), "preflight_summary": self._preflight_summary("dry_run"), "addressing": self._addressing_summary()}, time.time() - start)
         self._ensure_live_canopen()
         records = []
         issues = []
@@ -499,7 +553,7 @@ class CanbusCanopenConnector(BaseConnector):
                 issues.append({"request": self._sanitize_for_log(item), "error": self._error_payload(exc)})
         domain = records[0]["domain"] if records and all(r["domain"] == records[0]["domain"] for r in records) else "raw"
         elapsed = time.time() - start
-        metadata = {"mode": "live", "read_mode": "canopen_batch", "request_count": len(normalized), "success_count": len(records), "issue_count": len(issues)}
+        metadata = {"mode": "live", "read_mode": "canopen_batch", "request_count": len(normalized), "success_count": len(records), "issue_count": len(issues), "record_count": len(records), "query_trace": self._query_trace(query, mode="canopen_batch"), "preflight_summary": self._preflight_summary("live"), "addressing": self._addressing_summary()}
         if records and issues:
             return self.partial(source, domain, records, metadata, elapsed, error={"code": "partial_read", "message": "Some CANopen SDO reads failed", "details": {"issues": issues}})
         if issues:

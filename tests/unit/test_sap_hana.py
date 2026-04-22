@@ -130,6 +130,26 @@ class TestSapHanaConnector(unittest.TestCase):
         self.assertFalse(ok)
         self.assertFalse(self.connector.connected)
 
+    def test_connect_parses_string_booleans(self):
+        connection = FakeConnection(lambda: FakeCursor())
+        driver = FakeDriver(connection)
+        fake_module = types.SimpleNamespace(connect=driver.connect)
+
+        with patch("importlib.import_module", return_value=fake_module):
+            ok = self.connector.connect(self._config(
+                encrypt="true",
+                ssl_validate_certificate="false",
+                reconnect="false",
+                autocommit="false",
+            ))
+
+        self.assertTrue(ok)
+        kwargs = driver.calls[0]
+        self.assertEqual(kwargs["encrypt"], "true")
+        self.assertEqual(kwargs["sslValidateCertificate"], "false")
+        self.assertEqual(kwargs["reconnect"], "false")
+        self.assertEqual(connection.autocommit_value, False)
+
     def test_connect_rejects_unsafe_current_schema(self):
         ok = self.connector.connect(self._config(current_schema="PLANT;DROP SCHEMA PROD"))
         self.assertFalse(ok)
@@ -216,6 +236,15 @@ class TestSapHanaConnector(unittest.TestCase):
         self.assertEqual(payload["data"]["metadata"]["row_count"], 1)
         self.assertEqual(cursor.execute_calls[0][1], {"asset_id": "A-1"})
 
+    def test_read_rejects_unsafe_structured_identifier(self):
+        self.connector.connect(self._config(dry_run=True))
+        payload = self.connector.read({
+            "dry_run": True,
+            "table": "ASSETS;DROP TABLE PROD",
+        })
+        self.assertEqual(payload["status"], "error")
+        self.assertEqual(payload["error"]["code"], "config_error")
+
     def test_test_runs_health_query(self):
         cursor = FakeCursor(execute_results=[{
             "description": [("CURRENT_USER",), ("CURRENT_SCHEMA",), ("CURRENT_UTCTIMESTAMP",)],
@@ -242,12 +271,13 @@ class TestSapHanaConnector(unittest.TestCase):
         connection = FakeConnection(lambda: cursor)
         self.connector.client = connection
         self.connector.connected = True
-        self.connector._connect_config = {"discover_limit": 100}
+        self.connector._connect_config = {"discover_limit": 100, "discover_schemas": ["PLANT"]}
 
         items = self.connector.discover()
         self.assertEqual(len(items), 2)
         self.assertEqual(items[0]["schema"], "PLANT")
         self.assertEqual(items[0]["columns"][0]["name"], "ASSET_ID")
+        self.assertEqual(cursor.execute_calls[0][1], ("PLANT", 100))
 
 
 if __name__ == "__main__":

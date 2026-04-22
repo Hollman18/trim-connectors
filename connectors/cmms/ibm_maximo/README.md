@@ -1,7 +1,7 @@
 # ibm_maximo
 
 - Category: cmms
-- Status: implemented-v2
+- Status: implemented-v2-hardened
 - Auth: oauth2 primary, plus maxauth/basic/apikey/cookie/custom-header
 - Recommended library: requests
 
@@ -13,14 +13,18 @@ Se implementa en **Python + requests** porque la vía realista y más portable p
 
 ## Qué soporta
 - `connect()` con validación robusta de config
+- `connect_preflight` opcional con captura de estado/traza (`request_url`, `status_code`, `x-request-id`/`traceparent` si existen)
 - `test()` con dry-run y prueba real por `test_path` o object structure
 - `read()` en dos modos:
   - `object_structure`: `/maximo/oslc/os/{object_structure}` o `/maximo/api/os/{object_structure}`
   - `path`: path exacto relativo o URL absoluta para tenants con rutas no estándar
+- metadata runtime-friendly en lecturas: `request_url`, `resolved_url`, `record_count`, `pages_fetched`, `visited_urls`, `response_info`, `identifier_fields`, `entity_hint`, `trace`
+- inferencia best-effort de dominio `maintenance` para assets / work orders / locations / service-style object structures; `path` sigue siendo `raw` por defecto
 - `discover()` basado en:
   - paths configurados (`discovery_paths`)
   - muestreo de object structures conocidas (`discover_object_structures`)
   - perfiles reutilizables
+  - defaults configurados aunque todavía no haya conexión viva
 - retries, logging estructurado, redacción de secretos y manejo de errores consistente con el repo
 
 ## Vía de integración elegida

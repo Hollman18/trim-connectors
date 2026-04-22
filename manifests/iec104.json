@@ -32,7 +32,10 @@
     "engineering_scale_offset",
     "domain_metadata",
     "structured_config_validation",
-    "runtime_dependency_gating"
+    "runtime_dependency_gating",
+    "addressing_trace_metadata",
+    "session_semantics_discovery",
+    "preflight_summary_metadata"
   ],
   "domains": [
     "raw",

@@ -3,22 +3,51 @@
   "category": "plc",
   "runtime": "python",
   "entrypoint": "connectors.plc.abb_ac500.connector:AbbAc500Connector",
-  "status": "skeleton",
+  "status": "implemented-locally-hardened",
   "priority": 3,
   "auth_type": "ip_port",
-  "recommended_library": "modbus/opcua/tbd",
+  "recommended_library": "pymodbus",
   "license_status": "review",
-  "compatibility_status": "unknown",
-  "network_requirements": [],
-  "sdk_requirements": [],
+  "compatibility_status": "local_validated_remote_pending",
+  "network_requirements": [
+    "TCP reachability to the ABB AC500 Modbus TCP endpoint (default 502 unless site-specific)",
+    "Correct slave/unit id when the PLC or gateway is configured for non-default unit addressing",
+    "Optional access to an exported AC500 register catalog in CSV or JSON format"
+  ],
+  "sdk_requirements": [
+    "Python package pymodbus for live Modbus TCP sessions"
+  ],
   "supports": [
     "connect",
     "test",
     "read",
-    "discover"
+    "discover",
+    "modbus_tcp_session",
+    "holding_registers",
+    "input_registers",
+    "coils",
+    "discrete_inputs",
+    "register_catalog_support",
+    "csv_catalog_support",
+    "json_catalog_support",
+    "profiles",
+    "decoded_numeric_types",
+    "string_reads_with_explicit_count",
+    "grouped_reads",
+    "partial_results",
+    "dry_run",
+    "structured_error_reporting"
   ],
   "domains": [
-    "raw"
+    "raw",
+    "production",
+    "quality",
+    "energy",
+    "maintenance"
   ],
-  "notes": []
+  "notes": [
+    "This connector intentionally covers ABB AC500 through Modbus TCP because that is the most defensible portable runtime-facing path in this repository.",
+    "Named discovery depends on exported register catalogs and/or configured profiles because Modbus does not expose universal symbolic browse semantics.",
+    "The remaining real risk is field validation against the actual PLC project, register map, network path, unit id and datatype conventions."
+  ]
 }

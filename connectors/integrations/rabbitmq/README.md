@@ -117,10 +117,13 @@ Why:
   "mode": "get",
   "queue": "factory.events",
   "max_messages": 5,
-  "auto_ack": true,
+  "auto_ack": false,
+  "requeue_on_nack": true,
   "payload_encoding": "auto"
 }
 ```
+
+With `auto_ack=false`, this connector samples messages and then releases them back to the broker via `basic_nack`/`basic_reject` according to `requeue_on_nack`.
 
 ### Inspect queue metadata
 ```json

@@ -1,7 +1,7 @@
 # sap_hana
 
 - Category: databases
-- Status: implemented-locally
+- Status: implemented-locally-hardened
 - Auth: credentials
 - Recommended library: hdbcli
 

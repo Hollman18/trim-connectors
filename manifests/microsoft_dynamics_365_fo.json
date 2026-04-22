@@ -29,6 +29,8 @@
     "cross_company",
     "company_scoping",
     "pagination",
+    "profiles",
+    "connect_preflight",
     "dry_run",
     "structured_http_error_mapping",
     "retry_backoff"
@@ -43,7 +45,8 @@
   "notes": [
     "Uses Microsoft Entra ID OAuth2 client credentials against the Finance & Operations environment URL as audience/scope root.",
     "Read path targets Finance & Operations OData service root /data with support for $select, $filter, $orderby, $expand, $top, $skip, $count, company and cross-company query options.",
-    "Discovery combines the OData service document and REST metadata endpoint /Metadata/DataEntities when available.",
+    "Discovery combines the OData service document and REST metadata endpoint /Metadata/DataEntities when available, and now surfaces configured read profiles for runtime operators.",
+    "Optional connect_preflight can verify authenticated access to the service root during connect without inventing field-level validation.",
     "Remaining unknowns require a real tenant, app registration, environment registration in System administration > Setup > Microsoft Entra applications, and entity-level permission validation."
   ]
 }

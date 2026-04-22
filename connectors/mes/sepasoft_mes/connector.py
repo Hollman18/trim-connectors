@@ -376,6 +376,8 @@ class SepasoftMesConnector(BaseConnector):
                     "read_url": self.config.get("read_url"),
                     "discover_url": self.config.get("discover_url"),
                     "project": self.config.get("project"),
+                    "integration_mode": self.config.get("integration_mode"),
+                    "preflight_on_connect": self.config.get("preflight_on_connect"),
                 })
             if not self.connected or not self.client:
                 return items
@@ -389,59 +391,69 @@ class SepasoftMesConnector(BaseConnector):
 
             capabilities_url = self.client.get("capabilities_url")
             if capabilities_url:
-                capabilities_spec = {
-                    "mode": "capabilities",
-                    "method": str(self.config.get("capabilities_method", "GET")).upper(),
-                    "url": capabilities_url,
-                    "params": self._coerce_mapping(self.config.get("capabilities_params"), field="capabilities_params"),
-                    "headers": self._coerce_mapping(self.config.get("capabilities_headers"), field="capabilities_headers"),
-                    "json": self.config.get("capabilities_json"),
-                    "data": self.config.get("capabilities_data"),
-                    "timeout": self._coerce_float(self.config.get("read_timeout_seconds", self.timeout_seconds), field="read_timeout_seconds", minimum=0.001),
-                    "response_mode": str(self.config.get("capabilities_response_mode", "auto")).lower(),
-                    "record_path": self.config.get("capabilities_record_path"),
-                    "include_response_headers": False,
-                    "text_truncate_at": 50000,
-                    "binary_preview_bytes": 128,
-                    "max_pages": 1,
-                }
-                response = self._request_once(capabilities_spec)
-                payload = self._normalize_response(response, capabilities_spec)
-                items.append({
-                    "type": "capabilities_endpoint",
-                    "source": source,
-                    "status_code": response.status_code,
-                    "url": capabilities_url,
-                    "records": payload["records"][: int(self.config.get("discover_preview_limit", 50))],
-                })
+                try:
+                    capabilities_spec = {
+                        "mode": "capabilities",
+                        "operation": "capabilities",
+                        "resource_path": capabilities_url,
+                        "method": str(self.config.get("capabilities_method", "GET")).upper(),
+                        "url": capabilities_url,
+                        "params": self._coerce_mapping(self.config.get("capabilities_params"), field="capabilities_params"),
+                        "headers": self._coerce_mapping(self.config.get("capabilities_headers"), field="capabilities_headers"),
+                        "json": self.config.get("capabilities_json"),
+                        "data": self.config.get("capabilities_data"),
+                        "timeout": self._coerce_float(self.config.get("read_timeout_seconds", self.timeout_seconds), field="read_timeout_seconds", minimum=0.001),
+                        "response_mode": str(self.config.get("capabilities_response_mode", "auto")).lower(),
+                        "record_path": self.config.get("capabilities_record_path"),
+                        "include_response_headers": False,
+                        "text_truncate_at": 50000,
+                        "binary_preview_bytes": 128,
+                        "max_pages": 1,
+                    }
+                    response = self._request_once(capabilities_spec)
+                    payload = self._normalize_response(response, capabilities_spec)
+                    items.append({
+                        "type": "capabilities_endpoint",
+                        "source": source,
+                        "status_code": response.status_code,
+                        "url": capabilities_url,
+                        "records": payload["records"][: int(self.config.get("discover_preview_limit", 50))],
+                    })
+                except Exception as exc:
+                    items.append(self._discover_error_item("capabilities", exc, source, url=capabilities_url))
 
             discover_url = self.client.get("discover_url")
             if discover_url:
-                discover_spec = {
-                    "mode": "discover",
-                    "method": str(self.config.get("discover_method", "POST")).upper(),
-                    "url": discover_url,
-                    "params": self._coerce_mapping(self.config.get("discover_params"), field="discover_params"),
-                    "headers": self._coerce_mapping(self.config.get("discover_headers"), field="discover_headers"),
-                    "json": self._build_discover_payload(),
-                    "data": None,
-                    "timeout": self._coerce_float(self.config.get("read_timeout_seconds", self.timeout_seconds), field="read_timeout_seconds", minimum=0.001),
-                    "response_mode": str(self.config.get("discover_response_mode", "auto")).lower(),
-                    "record_path": self.config.get("discover_record_path"),
-                    "include_response_headers": False,
-                    "text_truncate_at": 50000,
-                    "binary_preview_bytes": 128,
-                    "max_pages": 1,
-                }
-                response = self._request_once(discover_spec)
-                payload = self._normalize_response(response, discover_spec)
-                items.append({
-                    "type": "discover_endpoint",
-                    "source": source,
-                    "status_code": response.status_code,
-                    "url": discover_url,
-                    "records": payload["records"][: int(self.config.get("discover_preview_limit", 50))],
-                })
+                try:
+                    discover_spec = {
+                        "mode": "discover",
+                        "operation": "discover",
+                        "resource_path": discover_url,
+                        "method": str(self.config.get("discover_method", "POST")).upper(),
+                        "url": discover_url,
+                        "params": self._coerce_mapping(self.config.get("discover_params"), field="discover_params"),
+                        "headers": self._coerce_mapping(self.config.get("discover_headers"), field="discover_headers"),
+                        "json": self._build_discover_payload(),
+                        "data": None,
+                        "timeout": self._coerce_float(self.config.get("read_timeout_seconds", self.timeout_seconds), field="read_timeout_seconds", minimum=0.001),
+                        "response_mode": str(self.config.get("discover_response_mode", "auto")).lower(),
+                        "record_path": self.config.get("discover_record_path"),
+                        "include_response_headers": False,
+                        "text_truncate_at": 50000,
+                        "binary_preview_bytes": 128,
+                        "max_pages": 1,
+                    }
+                    response = self._request_once(discover_spec)
+                    payload = self._normalize_response(response, discover_spec)
+                    items.append({
+                        "type": "discover_endpoint",
+                        "source": source,
+                        "status_code": response.status_code,
+                        "url": discover_url,
+                        "records": payload["records"][: int(self.config.get("discover_preview_limit", 50))],
+                    })
+                except Exception as exc:
+                    items.append(self._discover_error_item("discover", exc, source, url=discover_url))
             elif not capabilities_url:
                 items.append({
                     "type": "limitations",
@@ -550,6 +562,9 @@ class SepasoftMesConnector(BaseConnector):
             raise ConfigError("response_mode must be one of: auto, json, text, binary")
         return {
             "mode": "resource",
+            "operation": "resource",
+            "resource": payload.get("resource"),
+            "resource_path": str(query.get("path") or query.get("endpoint") or self.client["read_url"] if self.client else self.config["read_url"]),
             "method": str(query.get("method", self.config.get("read_method", "POST"))).upper(),
             "url": str(query.get("path") or query.get("endpoint") or self.client["read_url"] if self.client else self.config["read_url"]),
             "params": params,
@@ -579,6 +594,8 @@ class SepasoftMesConnector(BaseConnector):
             raise ConfigError("response_mode must be one of: auto, json, text, binary")
         return {
             "mode": "request",
+            "operation": "request",
+            "resource_path": path,
             "method": str(query.get("method") or ("GET" if query.get("body") in (None, "") and query.get("json") is None else "POST")).upper(),
             "url": self._build_url(path) if not path.startswith(("http://", "https://")) else path,
             "params": self._merged_params(query),
@@ -621,8 +638,11 @@ class SepasoftMesConnector(BaseConnector):
 
         metadata = {
             "mode": request_spec["mode"],
+            "operation": request_spec.get("operation", request_spec["mode"]),
             "method": request_spec["method"],
             "url": request_spec["url"],
+            "resource_path": request_spec.get("resource_path"),
+            "resource": request_spec.get("resource"),
             "pages_fetched": pages_fetched,
             "page_summaries": page_summaries,
         }
@@ -895,6 +915,18 @@ class SepasoftMesConnector(BaseConnector):
         if self.config.get("discover_filters") not in (None, ""):
             payload["filters"] = self._coerce_mapping(self.config.get("discover_filters"), field="discover_filters")
         return payload
+
+    def _discover_error_item(self, phase: str, exc: Exception, source: Dict[str, Any], *, url: Optional[str] = None) -> Dict[str, Any]:
+        error_payload = self._error_payload(exc)
+        item = {
+            "type": "endpoint_error",
+            "phase": phase,
+            "source": source,
+            "error": error_payload,
+        }
+        if url not in (None, ""):
+            item["url"] = url
+        return item
 
     def _resolve_operation(self, query: Dict[str, Any]) -> str:
         explicit = str(query.get("operation") or query.get("mode") or "").strip().lower()

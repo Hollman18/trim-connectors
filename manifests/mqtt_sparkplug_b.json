@@ -27,6 +27,7 @@
     "node_level_and_device_level_reads",
     "dry_run",
     "bounded_discovery_sampling",
+    "runtime_preflight_metadata",
     "tls_transport",
     "wss_transport",
     "retry_backoff",

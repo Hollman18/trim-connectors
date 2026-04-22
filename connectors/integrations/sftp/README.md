@@ -18,6 +18,7 @@ Para este repo, `paramiko` es la opción más razonable porque:
 - `test`
 - `read`
 - `discover`
+- semántica `partial` cuando una lectura queda truncada por `max_bytes` o un listado queda acotado por `limit`
 - auth por `password`, `private_key`, `agent` y `none`
 - políticas de host key: `reject`, `auto_add`, `warning`
 - lectura de archivos en modo `text` o `binary`

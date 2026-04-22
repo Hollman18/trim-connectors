@@ -92,6 +92,9 @@ uns/plant1/packaging/line2/+/+/telemetry
 - `datatype` -> `data_type`
 - `type` -> `data_type`
 
+### Descendant matching
+También puedes pedir descendientes por debajo del último nivel construido con `include_descendants: true`, que añade `/#` al filtro cuando todavía no existe un wildcard multinivel.
+
 ### Tail segments
 Si tu taxonomy añade niveles extra al final, puedes usar:
 ```json

@@ -141,6 +141,7 @@ class TestSchneiderEcostruxureConnector(unittest.TestCase):
         self.assertEqual(self.c.config["family"], "machine_expert")
         self.assertEqual(self.c._last_source["vendor"], "schneider_electric")
         self.assertEqual(self.c._last_source["type"], "scada")
+        self.assertEqual(self.c.config["preflight_summary"]["mode"], "dry_run")
 
     def test_connect_live_sets_security_and_namespace_hints(self):
         fake_client = FakeClient("opc.tcp://schneider.local:4840", 15)
@@ -198,6 +199,7 @@ class TestSchneiderEcostruxureConnector(unittest.TestCase):
         self.assertEqual(payload["status"], "ok")
         self.assertEqual(payload["data"]["records"][0]["family"], "power_operation")
         self.assertEqual(payload["data"]["records"][0]["matched_namespace_hints"], ["Schneider"])
+        self.assertIn("preflight_summary", payload["data"]["metadata"])
         validate_payload(payload)
 
     def test_discover_dry_run_explains_scope(self):
@@ -210,6 +212,7 @@ class TestSchneiderEcostruxureConnector(unittest.TestCase):
         self.assertEqual(items[2]["type"], "browse_preview")
         self.assertEqual(items[2]["metadata"]["family"], "building_operation")
         self.assertEqual(items[2]["metadata"]["mode"], "dry_run")
+        self.assertIn("preflight_summary", items[2]["metadata"])
 
     def test_discover_live_browses_tree(self):
         self.assertTrue(self.c.connect({"host": "10.0.0.15", "family": "machine_expert", "dry_run": True, "browse_root_node_ids": ["i=85"], "browse_max_depth": 2}))

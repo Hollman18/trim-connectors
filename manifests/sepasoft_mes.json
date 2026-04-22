@@ -37,7 +37,9 @@
     "retry_on_transient_errors",
     "env_var_secret_resolution",
     "sanitized_logging",
-    "tls_verification_controls"
+    "tls_verification_controls",
+    "partial_discovery_errors",
+    "traceable_request_metadata"
   ],
   "domains": [
     "raw",

@@ -148,8 +148,11 @@ class TestNodeRedApiConnector(unittest.TestCase):
             payload = self.connector.read({"operation": "flows"})
         self.assertEqual(payload["status"], "ok")
         self.assertEqual(payload["data"]["metadata"]["rev"], "abc-123")
+        self.assertEqual(payload["data"]["metadata"]["api_version"], "v2")
         self.assertEqual(payload["data"]["records"][0]["name"], "Main")
+        self.assertEqual(payload["data"]["records"][0]["flow_kind"], "tab")
         self.assertEqual(payload["data"]["records"][1]["name"], "Tick")
+        self.assertEqual(payload["data"]["records"][1]["tab_id"], "tab-1")
         validate_payload(payload)
 
     def test_read_flow_requires_flow_id(self):
@@ -198,6 +201,7 @@ class TestNodeRedApiConnector(unittest.TestCase):
         flows_items = [item for item in items if item.get("type") == "flows"]
         self.assertTrue(settings_items)
         self.assertEqual(settings_items[0]["version"], "3.1.0")
+        self.assertEqual(settings_items[0]["runtime_summary"]["user"]["username"], "admin")
         self.assertTrue(flows_items)
         self.assertEqual(flows_items[0]["rev"], "abc-123")
         self.assertEqual(flows_items[0]["tab_count"], 1)
@@ -213,7 +217,27 @@ class TestNodeRedApiConnector(unittest.TestCase):
         self.assertEqual(payload["status"], "ok")
         self.assertEqual(fake_session.calls[0]["url"], "http://node-red.local:1880/nodes/node-red/function")
         self.assertEqual(payload["data"]["records"][0]["module_id"], "node-red/function")
+        self.assertEqual(payload["data"]["records"][0]["module"], "node-red")
 
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_test_live_reports_preflight_summary(self):
+        fake_session = FakeSession(responses=[
+            FakeResponse(status_code=200, json_data={"type": "credentials"}, url="http://node-red.local:1880/auth/login"),
+            FakeResponse(status_code=200, json_data={"version": "3.1.0", "httpNodeRoot": "/", "user": {"username": "admin"}}, url="http://node-red.local:1880/settings"),
+        ])
+        with patch("connectors.scada.node_red_api.connector.requests.Session", return_value=fake_session):
+            self.connector.connect({
+                "base_url": "http://node-red.local:1880",
+                "dry_run": True,
+            })
+            self.connector.config["dry_run"] = False
+            payload = self.connector.test()
+        self.assertEqual(payload["status"], "ok")
+        record = payload["data"]["records"][0]
+        self.assertEqual(record["api_version"], "v2")
+        self.assertTrue(payload["data"]["metadata"]["preflight_summary"]["settings_user_present"])
+        validate_payload(payload)

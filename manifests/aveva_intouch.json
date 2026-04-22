@@ -3,7 +3,7 @@
   "category": "scada",
   "runtime": "python",
   "entrypoint": "connectors.scada.aveva_intouch.connector:AvevaIntouchConnector",
-  "status": "implemented-locally",
+  "status": "implemented-locally-hardened",
   "priority": 3,
   "auth_type": "credentials",
   "recommended_library": "asyncua",

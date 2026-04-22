@@ -65,6 +65,21 @@ class TestLIMSRestConnector(unittest.TestCase):
         self.assertEqual(request["params"]["$filter"], "Status eq 'Released'")
         self.assertEqual(request["params"]["$top"], 5)
         self.assertEqual(request["params"]["$count"], "true")
+        self.assertEqual(payload["data"]["metadata"]["query_trace"]["entity_set"], "Samples")
+        self.assertEqual(payload["data"]["metadata"]["query_trace"]["odata_options"], ["count", "filter", "select", "top"])
+
+    def test_profile_metadata_uses_profile_name_as_logical_entity_hint(self):
+        self.connector.connect({
+            "base_url": "https://lims.example.com",
+            "service_root": "/odata/v4/LIMS",
+            "api_style": "odata",
+            "entity_sets": ["Samples"],
+            "dry_run": True,
+        })
+        payload = self.connector.read({"profile": "samples", "dry_run": True})
+        self.assertEqual(payload["status"], "ok")
+        self.assertEqual(payload["data"]["metadata"]["profile"], "samples")
+        self.assertEqual(payload["data"]["metadata"]["logical_entity"], "samples")
 
     def test_read_paginates_using_odata_nextlink(self):
         self.connector.connect({

@@ -15,6 +15,9 @@
   "max_pages": 10,
   "discover_roots": ["", "MES", "Production", "Operations"],
   "discover_include_metadata": true,
+  "preflight_on_connect": true,
+  "preflight_operation": "service_document",
+  "connect_timeout_seconds": 10,
   "required_fields": [
     "base_url"
   ],

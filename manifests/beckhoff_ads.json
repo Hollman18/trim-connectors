@@ -41,7 +41,6 @@
   ],
   "domains": [
     "raw",
-    "plc",
     "production",
     "maintenance"
   ],

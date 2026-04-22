@@ -115,6 +115,7 @@ class TestGeProficyHistorianConnector(unittest.TestCase):
         self.assertEqual(record["value"], 55.2)
         self.assertEqual(record["quality"], "good")
         self.assertEqual(record["units"], "%")
+        self.assertEqual(payload["data"]["metadata"]["resolved_tags"], ["Plant1.Line2.Tank101.Level"])
         validate_payload(payload)
 
     def test_read_history_flattens_items(self):
@@ -174,6 +175,7 @@ class TestGeProficyHistorianConnector(unittest.TestCase):
         tags_items = [item for item in items if item.get("type") == "tags"]
         self.assertTrue(tags_items)
         self.assertEqual(tags_items[0]["metadata"]["count"], 2)
+        self.assertEqual(tags_items[0]["items"][0]["tag_name"], "TagA")
 
 
 if __name__ == "__main__":

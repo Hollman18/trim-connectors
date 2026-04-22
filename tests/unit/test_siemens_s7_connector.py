@@ -122,6 +122,8 @@ class TestSiemensS7Connector(unittest.TestCase):
         validate_payload(payload)
         self.assertEqual(payload["data"]["records"][0]["datatype"], "float32")
         self.assertEqual(payload["data"]["records"][0]["quality"], "simulated")
+        self.assertEqual(payload["data"]["metadata"]["session"]["transport"], "s7comm_iso_on_tcp")
+        self.assertEqual(payload["data"]["metadata"]["addressing"]["address"], "DB1.DBD4")
 
     def test_read_live_db_real(self):
         fake_client = FakeS7Client()
@@ -227,6 +229,7 @@ class TestSiemensS7Connector(unittest.TestCase):
         self.assertEqual(payload["status"], "ok")
         self.assertEqual(payload["data"]["records"][0]["test"], "connected")
         self.assertEqual(payload["data"]["metadata"]["cpu_info"]["ModuleTypeName"], "CPU 1511")
+        self.assertEqual(payload["data"]["metadata"]["session"]["rack"], 0)
 
     def test_discover_returns_honest_limitations(self):
         items = self.connector.discover()

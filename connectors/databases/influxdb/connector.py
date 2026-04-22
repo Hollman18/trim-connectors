@@ -416,6 +416,14 @@ class InfluxdbConnector(BaseConnector):
             )
         return results
 
+    def _bucket_inventory_by_name(self) -> Dict[str, Dict[str, Any]]:
+        inventory: Dict[str, Dict[str, Any]] = {}
+        for item in self._list_buckets():
+            name = item.get("name")
+            if isinstance(name, str) and name:
+                inventory[name] = item
+        return inventory
+
     def _discover_target_buckets(self) -> List[str]:
         explicit = [self._safe_identifier(name, field="discover_buckets item") for name in (self._connect_config.get("discover_buckets") or [])]
         if explicit:
@@ -587,12 +595,14 @@ class InfluxdbConnector(BaseConnector):
                     }
                 ]
 
+            bucket_inventory = self._bucket_inventory_by_name()
             discover_start = self._connect_config.get("discover_start", self.DEFAULT_DISCOVER_START)
             limit = int(self._connect_config.get("discover_limit", self.DEFAULT_DISCOVER_LIMIT))
             items: List[dict] = []
             query_tag = self._connect_config.get("query_tag", "trim-influxdb-connector")
             for bucket in target_buckets:
                 safe_bucket = self._safe_identifier(bucket, field="bucket")
+                bucket_meta = bucket_inventory.get(safe_bucket, {})
                 measurement_flux = (
                     'import "influxdata/influxdb/schema"\n'
                     f'schema.measurements(bucket: {self._quote_flux_string(safe_bucket)}, start: {discover_start})\n'
@@ -602,6 +612,10 @@ class InfluxdbConnector(BaseConnector):
                 bucket_entry = {
                     "type": "bucket",
                     "bucket": safe_bucket,
+                    "bucket_id": bucket_meta.get("id"),
+                    "org_id": bucket_meta.get("org_id"),
+                    "retention_rules": bucket_meta.get("retention_rules", []),
+                    "bucket_visible": safe_bucket in bucket_inventory,
                     "discover_start": discover_start,
                     "discover_limit": limit,
                     "query_tag": query_tag,
@@ -642,3 +656,6 @@ class InfluxdbConnector(BaseConnector):
                     "error": str(wrapped),
                 }
             ]
+
+
+InfluxDBConnector = InfluxdbConnector

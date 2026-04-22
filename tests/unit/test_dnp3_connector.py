@@ -68,6 +68,10 @@ class TestDNP3Connector(unittest.TestCase):
         self.assertEqual(record["index"], 7)
         self.assertEqual(record["engineering_unit"], "kW")
         self.assertEqual(record["quality"], "simulated")
+        metadata = payload["data"]["metadata"]
+        self.assertIn("addressing", metadata)
+        self.assertIn("session", metadata)
+        self.assertIn("preflight_summary", metadata)
 
     def test_read_multiple_points_dry_run(self):
         payload = self.connector.read(
@@ -202,6 +206,8 @@ class TestDNP3Connector(unittest.TestCase):
         self.assertEqual(items[0]["type"], "notes")
         notes = " ".join(items[0]["relation"]).lower()
         self.assertIn("does not expose a standard self-describing point browse model", notes)
+        self.assertTrue(any(item["type"] == "session_semantics" for item in items))
+        self.assertTrue(any(item["type"] == "preflight_summary" for item in items))
         self.assertIn("profiles", str(items).lower())
 
 

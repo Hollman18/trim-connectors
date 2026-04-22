@@ -36,6 +36,7 @@ class TestMesCriticalManufacturingConnector(unittest.TestCase):
             "auth_mode": "pat",
             "pat_token": "pat-abc",
             "default_root": "CDM",
+            "preflight_on_connect": False,
         })
         self.assertTrue(ok)
         self.assertTrue(self.connector.connected)
@@ -52,6 +53,7 @@ class TestMesCriticalManufacturingConnector(unittest.TestCase):
             "client_id": "MES",
             "client_secret": "super-secret",
             "scope": "MES",
+            "preflight_on_connect": False,
         })
         self.assertTrue(ok)
         self.assertEqual(self.connector.client["auth"]["mode"], "client_credentials")
@@ -63,6 +65,7 @@ class TestMesCriticalManufacturingConnector(unittest.TestCase):
             "auth_mode": "bearer",
             "access_token": "super-secret",
             "default_root": "CDM",
+            "preflight_on_connect": False,
         })
         payload = self.connector.read({
             "operation": "dataset",
@@ -84,6 +87,7 @@ class TestMesCriticalManufacturingConnector(unittest.TestCase):
             "access_token": "token-abc",
             "default_root": "CDM",
             "max_pages": 3,
+            "preflight_on_connect": False,
         })
         responses = [
             FakeResponse(
@@ -127,6 +131,7 @@ class TestMesCriticalManufacturingConnector(unittest.TestCase):
             "auth_mode": "bearer",
             "access_token": "token-abc",
             "default_root": "CDM",
+            "preflight_on_connect": False,
         })
         self.connector.client["session"].request = lambda *args, **kwargs: FakeResponse(json_data={"value": [{"name": "MaterialMovement"}, {"name": "ResourceLayout"}]})
         payload = self.connector.test()
@@ -140,6 +145,7 @@ class TestMesCriticalManufacturingConnector(unittest.TestCase):
             "auth_mode": "bearer",
             "access_token": "token-abc",
             "discover_roots": ["CDM"],
+            "preflight_on_connect": False,
         })
         responses = [
             FakeResponse(json_data={"value": [{"name": "MaterialMovement"}, {"name": "ResourceLayout"}]}, url="https://mes.example.com/datamanager/odata/CDM"),
@@ -148,22 +154,44 @@ class TestMesCriticalManufacturingConnector(unittest.TestCase):
         self.connector.client["session"].request = lambda *args, **kwargs: responses.pop(0)
         items = self.connector.discover()
         self.assertEqual(items[0]["type"], "capabilities")
-        self.assertEqual(items[1]["type"], "service_document")
-        self.assertEqual(items[1]["service_count_preview"], 2)
-        self.assertEqual(items[2]["type"], "metadata")
-        self.assertIn("MaterialMovement", items[2]["entities_preview"])
+        self.assertEqual(items[1]["type"], "configuration")
+        self.assertEqual(items[2]["type"], "service_document")
+        self.assertEqual(items[2]["service_count_preview"], 2)
+        self.assertEqual(items[3]["type"], "metadata")
+        self.assertIn("MaterialMovement", items[3]["entities_preview"])
 
     def test_read_maps_429_to_rate_limit(self):
         self.connector.connect({
             "base_url": "https://mes.example.com",
             "auth_mode": "bearer",
             "access_token": "token-abc",
+            "preflight_on_connect": False,
         })
         self.connector.client["session"].request = lambda *args, **kwargs: FakeResponse(status_code=429, json_data={"error": "slow down"}, headers={"Content-Type": "application/json", "Retry-After": "7"}, reason="Too Many Requests")
         payload = self.connector.read({"operation": "dataset", "dataset": "MaterialMovement"})
         self.assertEqual(payload["status"], "error")
         self.assertEqual(payload["error"]["code"], "rate_limit")
         self.assertEqual(payload["error"]["details"]["retry_after"], "7")
+
+    def test_discover_keeps_partial_results_when_one_root_fails(self):
+        self.connector.connect({
+            "base_url": "https://mes.example.com",
+            "auth_mode": "bearer",
+            "access_token": "token-abc",
+            "discover_roots": ["CDM", "ODS"],
+            "preflight_on_connect": False,
+        })
+        responses = [
+            FakeResponse(json_data={"value": [{"name": "MaterialMovement"}]}, url="https://mes.example.com/datamanager/odata/CDM"),
+            FakeResponse(text='<?xml version="1.0"?><EntityContainer><EntitySet Name="MaterialMovement" /></EntityContainer>', headers={"Content-Type": "application/xml"}, url="https://mes.example.com/datamanager/odata/CDM/$metadata"),
+            FakeResponse(status_code=404, json_data={"error": "missing"}, url="https://mes.example.com/datamanager/odata/ODS", reason="Not Found"),
+        ]
+        self.connector.client["session"].request = lambda *args, **kwargs: responses.pop(0)
+        items = self.connector.discover()
+        self.assertIn("service_document", [item["type"] for item in items])
+        error_items = [item for item in items if item["type"] == "root_error"]
+        self.assertEqual(len(error_items), 1)
+        self.assertEqual(error_items[0]["root"], "ODS")
 
 
 if __name__ == "__main__":

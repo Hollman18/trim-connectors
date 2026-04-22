@@ -17,6 +17,8 @@ class FakeChannel:
         self.queue_declare_calls = []
         self.exchange_declare_calls = []
         self.basic_get_calls = []
+        self.basic_nack_calls = []
+        self.basic_reject_calls = []
         self.queue_results = {}
         self.exchange_results = {}
         self.messages = {}
@@ -41,6 +43,12 @@ class FakeChannel:
         if not items:
             return (None, None, None)
         return items.pop(0)
+
+    def basic_nack(self, delivery_tag, multiple=False, requeue=True):
+        self.basic_nack_calls.append({"delivery_tag": delivery_tag, "multiple": multiple, "requeue": requeue})
+
+    def basic_reject(self, delivery_tag, requeue=True):
+        self.basic_reject_calls.append({"delivery_tag": delivery_tag, "requeue": requeue})
 
 
 class FakeConnection:
@@ -161,6 +169,26 @@ class TestRabbitMQConnector(unittest.TestCase):
         self.assertEqual(payload["status"], "partial")
         validate_payload(payload)
         self.assertEqual(payload["data"]["metadata"]["received_messages"], 1)
+
+    def test_read_get_nacks_sampled_messages_when_auto_ack_disabled(self):
+        with self._patch_sdk():
+            with patch.object(self.connector, "_tcp_preflight", return_value=None):
+                self.assertTrue(self.connector.connect(self._config()))
+        channel = FakeConnection.instances[0].channel_obj
+        channel.messages["factory.events"] = [
+            (
+                SimpleObject(delivery_tag=11, exchange="factory.direct", routing_key="factory.events", redelivered=False, message_count=0),
+                SimpleObject(content_type="text/plain", content_encoding=None, correlation_id=None, reply_to=None, message_id="m2", timestamp=1713571200, headers={}),
+                b"hello",
+            )
+        ]
+
+        payload = self.connector.read({"mode": "get", "queue": "factory.events", "max_messages": 1, "auto_ack": False, "requeue_on_nack": True})
+        self.assertEqual(payload["status"], "ok")
+        validate_payload(payload)
+        self.assertEqual(channel.basic_nack_calls[0]["delivery_tag"], 11)
+        self.assertTrue(channel.basic_nack_calls[0]["requeue"])
+        self.assertEqual(payload["data"]["metadata"]["message_release_actions"][0]["action"], "nack")
 
     def test_read_queue_mode(self):
         with self._patch_sdk():

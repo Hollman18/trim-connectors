@@ -178,9 +178,13 @@ class IEC61850Connector(BaseConnector):
                     {
                         "mode": "dry_run",
                         "requested": len(records),
+                        "record_count": len(records),
                         "catalog_records": len(self._object_catalog),
                         "datasets": len(self._dataset_index),
                         "transport": "mms",
+                        "session": self._session_summary(),
+                        "addressing": self._query_trace(requested),
+                        "preflight_summary": self._preflight_summary(),
                         **({"profile": effective["profile"]} if effective.get("profile") else {}),
                     },
                     time.time() - start,
@@ -209,11 +213,15 @@ class IEC61850Connector(BaseConnector):
                 "mode": "live",
                 "transport": "mms",
                 "requested": len(requested),
+                "record_count": len(records),
                 "succeeded": len(records),
                 "failed": len(errors),
                 "catalog_records": len(self._object_catalog),
                 "datasets": len(self._dataset_index),
                 "bridge": self._bridge_meta.get("bridge"),
+                "session": self._session_summary(),
+                "addressing": self._query_trace(requested),
+                "preflight_summary": self._preflight_summary(),
             }
             if effective.get("profile"):
                 metadata["profile"] = effective["profile"]
@@ -254,7 +262,7 @@ class IEC61850Connector(BaseConnector):
                         "catalog_records": len(self._object_catalog),
                         "datasets": len(self._dataset_index),
                     }],
-                    {"mode": "dry_run", "model_summary": self._model_summary},
+                    {"mode": "dry_run", "model_summary": self._model_summary, "session": self._session_summary(), "preflight_summary": self._preflight_summary()},
                     time.time() - start,
                 )
 
@@ -281,6 +289,8 @@ class IEC61850Connector(BaseConnector):
                     "server_files_preview": server_files[:10],
                     "bridge": self._bridge_meta,
                     "model_summary": self._model_summary,
+                    "session": self._session_summary(),
+                    "preflight_summary": self._preflight_summary(),
                 },
                 time.time() - start,
             )
@@ -322,6 +332,27 @@ class IEC61850Connector(BaseConnector):
                 "count": len(self._dataset_index),
                 "items": dataset_items,
             })
+
+        items.append({
+            "type": "session_semantics",
+            "source": source,
+            "transport": "mms",
+            "addressing": {
+                "ied_name": self.config.get("ied_name") if self.config else None,
+                "point_identity": ["object_reference", "functional_constraint"],
+                "dataset_identity": ["dataset name from SCL/model", "member object_reference + fc"],
+            },
+            "read_semantics": [
+                "Reads are explicit MMS object reads by object_reference plus FC, optionally resolved from offline model/catalog metadata.",
+                "Offline SCL/catalog resolution improves traceability but does not prove a live IED exposes every object the same way.",
+                "Transport security here only models config intent; real TLS/libiec61850 deployment and interoperability remain field validation work.",
+            ],
+        })
+        items.append({
+            "type": "preflight_summary",
+            "source": source,
+            **self._preflight_summary(),
+        })
 
         if self._dry_run:
             if not self._object_catalog:
@@ -382,6 +413,39 @@ class IEC61850Connector(BaseConnector):
             return items
         except Exception as exc:
             raise DiscoverError(str(exc), details=self._error_payload(exc))
+
+
+    def _session_summary(self) -> Dict[str, Any]:
+        return {
+            "target": self.config.get("host"),
+            "port": self.config.get("port"),
+            "transport_security": self.config.get("transport_security"),
+            "ied_name": self.config.get("ied_name"),
+            "connected": bool(self.connected),
+            "dry_run": bool(self._dry_run),
+            "catalog_records": len(self._object_catalog),
+            "datasets": len(self._dataset_index),
+        }
+
+    def _preflight_summary(self) -> Dict[str, Any]:
+        return {
+            "mode": "config_only" if not self.connected or self._dry_run else "runtime_open",
+            "dependency_runtime": "pyiec61850/libiec61850 required for live MMS sessions",
+            "dependency_available": hasattr(self.client, "read_object") if self.client else bool(self._dry_run),
+            "offline_model_loaded": bool(self._model_summary),
+            "catalog_loaded": bool(self._object_catalog),
+            "known_profiles": sorted(self.config.get("profiles", {}).keys()) if self.config else [],
+        }
+
+    def _query_trace(self, requested: List[Dict[str, Any]]) -> Dict[str, Any]:
+        return {
+            "request_count": len(requested),
+            "object_references": [str(item.get("object_reference")) for item in requested],
+            "functional_constraints": sorted({str(item.get("fc")) for item in requested if item.get("fc")}),
+            "logical_devices": sorted({str(item.get("logical_device")) for item in requested if item.get("logical_device")}),
+            "logical_nodes": sorted({str(item.get("logical_node")) for item in requested if item.get("logical_node")}),
+            "resolution_sources": sorted({str(item.get("resolution_source")) for item in requested if item.get("resolution_source")}),
+        }
 
     def _normalize_config(self, config: Dict[str, Any]) -> Dict[str, Any]:
         resolved = AuthManager.resolve_config(config)

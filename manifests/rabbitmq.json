@@ -26,6 +26,7 @@
     "dry_run",
     "amqp_0_9_1",
     "basic_get_queue_reads",
+    "sampled_message_release_via_nack_or_reject",
     "passive_queue_validation",
     "passive_exchange_validation",
     "optional_management_http_api_discovery",

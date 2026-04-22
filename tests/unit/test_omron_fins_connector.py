@@ -137,6 +137,8 @@ class TestOmronFinsConnector(unittest.TestCase):
         validate_payload(payload)
         self.assertEqual(payload["data"]["records"][0]["datatype"], "uint16")
         self.assertEqual(payload["data"]["records"][0]["quality"], "simulated")
+        self.assertEqual(payload["data"]["metadata"]["query_trace"]["mode"], "single")
+        self.assertEqual(payload["data"]["metadata"]["preflight_summary"]["transport"], "udp")
 
     def test_read_live_uint16(self):
         fake_client = FakeFinsConnection("udp")

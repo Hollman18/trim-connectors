@@ -9,6 +9,8 @@ PI System connector implemented against **PI Web API**.
 - `discover`: server inventory plus optional PI Web API search results
 - path resolution: PI Point paths and AF Attribute paths to `WebId`
 - retries, error mapping, safe logging, dry-run support
+- per-record target trace metadata (`target`, `requested_target`, `resource_type`, `resolution_method`)
+- explicit partial detection when a PI streamset omits one of the requested targets
 
 ## Runtime choice
 **Python + requests**
@@ -102,10 +104,17 @@ connector.read({
 ## Discovery
 `discover()` returns:
 - implementation notes
+- capability/scope summary
 - effective configured endpoints
 - PI Data Servers from `/dataservers`
 - AF Servers from `/assetservers`
 - optional search results if `discover_query` is configured
+
+`read()` and `test()` now also emit more runtime-facing metadata:
+- target summaries and resolved-target previews
+- history window metadata for recorded reads
+- endpoint check metadata for `/system`, `/dataservers`, `/assetservers`
+- scope metadata so downstream mapping can distinguish PI Web API scope explicitly
 
 ## Known real-environment dependencies
 The connector is locally implemented, but live validation still depends on:

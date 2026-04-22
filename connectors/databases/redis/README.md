@@ -25,6 +25,7 @@ Redis connector focused explicitly on **Redis Streams**. It is not a generic ful
 ## Integration approach chosen
 ### Connect
 Use synchronous `redis.Redis` / `Redis.from_url()` and validate connectivity with `PING`.
+When URL config is used, runtime source metadata is normalized from the parsed URL (host/port/db/SSL) without leaking embedded credentials back into source payloads.
 
 ### Read
 Support explicit stream-oriented modes:
@@ -171,9 +172,10 @@ payload = connector.read({
 - length
 - radix tree metrics
 - group list
+- `group_count` and aggregate `consumer_count`
 - last generated ID
 - entries added
-- first/last entry snapshot when Redis exposes them
+- first/last entry snapshot when Redis exposes them, normalized to the same `{stream,id,fields}` shape used by read results
 
 ## Error handling / retries / logging
 - config validation before any network call

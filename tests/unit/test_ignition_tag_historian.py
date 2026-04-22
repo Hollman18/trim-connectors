@@ -99,6 +99,32 @@ class TestIgnitionTagHistorianConnector(unittest.TestCase):
         dry_run = [item for item in items if item.get("type") == "dry_run"]
         self.assertTrue(dry_run)
         self.assertIn("history", dry_run[0]["available_operations"])
+        self.assertEqual(dry_run[0]["source"]["product"], "ignition_tag_historian")
+        notes = [item for item in items if item.get("type") == "notes" and item.get("integration") == "ignition_tag_historian_webdev"]
+        self.assertTrue(notes)
+
+    def test_read_history_sets_historian_metadata_and_source(self):
+        fake_session = FakeSession(responses=[
+            FakeResponse(status_code=200, json_data={
+                "rows": [{"t_stamp": "2026-04-19T00:00:00Z", "value": 10.0}]
+            }, url="https://ignition.local:8043/system/webdev/trim_api/api/v1/tags/history")
+        ])
+        with patch("connectors.scada.ignition.connector.requests.Session", return_value=fake_session):
+            self.connector.connect({
+                "base_url": "https://ignition.local:8043",
+                "project": "trim_api",
+                "dry_run": True,
+            })
+            self.connector.config["dry_run"] = False
+            payload = self.connector.read({
+                "operation": "history",
+                "paths": ["[default]Plant/Line1/Speed"],
+                "range_hours": 1,
+            })
+        self.assertEqual(payload["source"]["product"], "ignition_tag_historian")
+        self.assertTrue(payload["data"]["metadata"]["historian_mode"])
+        self.assertIn("/tags/history", payload["data"]["metadata"]["history_endpoint"])
+        validate_payload(payload)
 
 
 if __name__ == "__main__":

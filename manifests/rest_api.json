@@ -3,7 +3,7 @@
   "category": "integrations",
   "runtime": "python",
   "entrypoint": "connectors.integrations.rest_api.connector:RESTAPIConnector",
-  "status": "implemented-v2",
+  "status": "implemented-v2-hardened",
   "priority": 1,
   "auth_type": "apikey",
   "recommended_library": "requests",
@@ -32,7 +32,9 @@
     "response_header_capture",
     "http_error_mapping",
     "dry_run_request_preview",
-    "openapi_discovery_summary"
+    "openapi_discovery_summary",
+    "runtime_metadata_passthrough",
+    "request_url_metadata"
   ],
   "domains": [
     "raw",

@@ -1,3 +1,3 @@
-from .connector import InfluxdbConnector
+from .connector import InfluxDBConnector, InfluxdbConnector
 
-__all__ = ["InfluxdbConnector"]
+__all__ = ["InfluxdbConnector", "InfluxDBConnector"]

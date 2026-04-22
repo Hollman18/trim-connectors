@@ -204,7 +204,7 @@ class MitsubishiMelsecConnector(BaseConnector):
             if normalized["mode"] == "points":
                 payload = self._read_points(normalized, source, dry_run=normalized["dry_run"])
             else:
-                payload = self._read_single(normalized["point"], source, dry_run=normalized["dry_run"])
+                payload = self._read_single(normalized, source, dry_run=normalized["dry_run"])
             payload["elapsed_seconds"] = round(float(time.time() - start), 3)
             log_event(
                 "info",
@@ -248,6 +248,7 @@ class MitsubishiMelsecConnector(BaseConnector):
                         "mode": "dry_run",
                         "library": "pymcprotocol",
                         "profiles": sorted(self.config.get("profiles", {}).keys()),
+                        "session": self._session_summary(),
                     },
                     time.time() - start,
                 )
@@ -275,6 +276,7 @@ class MitsubishiMelsecConnector(BaseConnector):
                     "profiles": sorted(self.config.get("profiles", {}).keys()),
                     "identity": identity,
                     "cpu_info": cpu_info,
+                    "session": self._session_summary(),
                 },
                 time.time() - start,
             )
@@ -317,6 +319,16 @@ class MitsubishiMelsecConnector(BaseConnector):
                     "Word devices (D/W/R/ZR/SD/etc.) support typed word-based decode.",
                     "string and bytes require explicit count/size.",
                     "Word-bit addressing like D100.3 is supported via read-and-mask of the parent word.",
+                ],
+            },
+            {
+                "type": "session_semantics",
+                "transport": "mitsubishi_mc_protocol_tcp",
+                "defaults": {"port": 1025, "frame_type": "3e", "commtype": "binary", "plctype": "Q"},
+                "read_semantics": [
+                    "Single reads preserve the requested device/datatype in metadata.",
+                    "Points mode coalesces contiguous reads by device family/prefix for fewer MC requests.",
+                    "Addressing is device-memory oriented; semantic tag browse is intentionally out of scope.",
                 ],
             },
             {
@@ -409,7 +421,7 @@ class MitsubishiMelsecConnector(BaseConnector):
                 raise ConfigError(f"profile {name} must define a non-empty points list")
             validated[str(name)] = {
                 "name": str(name),
-                "domain": str(profile.get("domain") or "raw"),
+                "domain": self._normalize_domain(profile.get("domain", "raw")),
                 "defaults": dict(defaults or {}),
                 "points": list(points),
             }
@@ -438,11 +450,11 @@ class MitsubishiMelsecConnector(BaseConnector):
                 raise ConfigError("points must be a non-empty list")
             domain = self._normalize_domain(query.get("domain", "raw"))
             normalized_points = [self._normalize_point(point, index=index, inherited_domain=domain) for index, point in enumerate(points)]
-            return {"mode": "points", "points": normalized_points, "dry_run": dry_run, "profile": query.get("profile")}
+            return {"mode": "points", "points": normalized_points, "dry_run": dry_run, "profile": query.get("profile"), "domain": domain}
         if dry_run and query.get("address") in (None, "") and query.get("device") in (None, ""):
             query = {**query, "address": "D100", "datatype": query.get("datatype", "uint16")}
         point = self._normalize_point(query, index=0, inherited_domain=self._normalize_domain(query.get("domain", "raw")))
-        return {"mode": "single", "point": point, "dry_run": dry_run}
+        return {"mode": "single", "point": point, "dry_run": dry_run, "domain": point["domain"], "profile": query.get("profile")}
 
     def _normalize_point(self, point: Dict[str, Any], *, index: int, inherited_domain: str) -> Dict[str, Any]:
         if not isinstance(point, dict):
@@ -588,14 +600,25 @@ class MitsubishiMelsecConnector(BaseConnector):
     def _device_kind(self, prefix: str) -> str:
         return "bit" if prefix in BIT_DEVICE_PREFIXES else "word"
 
-    def _read_single(self, point: Dict[str, Any], source: Dict[str, Any], *, dry_run: bool) -> dict:
+    def _read_single(self, normalized: Dict[str, Any], source: Dict[str, Any], *, dry_run: bool) -> dict:
+        point = normalized["point"]
+        metadata = {
+            "mode": "dry_run" if dry_run else "live",
+            "read_mode": "single",
+            "profile": normalized.get("profile"),
+            "session": self._session_summary(),
+            "addressing": self._point_trace(point),
+        }
+        metadata = {k: v for k, v in metadata.items() if v not in (None, {}, [])}
         if dry_run:
             record = self._dry_run_record(point)
-            return self.ok(source, point["domain"], [record], {"mode": "dry_run", "address": point["address"], "datatype": point["datatype"], "read_size": point["read_size"]})
+            metadata.update({"address": point["address"], "datatype": point["datatype"], "read_size": point["read_size"]})
+            return self.ok(source, point["domain"], [record], metadata)
         group = self._group_points([point])[0]
         block, retry_meta = self._read_group(group)
         record = self._record_from_point(point, block, group=group)
-        return self.ok(source, point["domain"], [record], {"mode": "live", "address": point["address"], "datatype": point["datatype"], "read_size": point["read_size"], **retry_meta})
+        metadata.update({"address": point["address"], "datatype": point["datatype"], "read_size": point["read_size"], **retry_meta})
+        return self.ok(source, point["domain"], [record], metadata)
 
     def _read_points(self, normalized: Dict[str, Any], source: Dict[str, Any], *, dry_run: bool) -> dict:
         records: List[Dict[str, Any]] = []
@@ -619,9 +642,14 @@ class MitsubishiMelsecConnector(BaseConnector):
             "grouped_requests": len(grouped),
             "attempts": attempts or 1,
             "retried": retried,
+            "profile": normalized.get("profile"),
+            "session": self._session_summary(),
+            "addressing": {
+                "device_prefixes": sorted({point["device_prefix"] for point in normalized["points"]}),
+                "points": [self._point_trace(point) for point in normalized["points"]],
+            },
         }
-        if normalized.get("profile"):
-            metadata["profile"] = normalized["profile"]
+        metadata = {k: v for k, v in metadata.items() if v not in (None, {}, [])}
         return self.ok(source, domain, records, metadata)
 
     def _group_points(self, points: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -817,6 +845,37 @@ class MitsubishiMelsecConnector(BaseConnector):
         if group["device_kind"] == "bit":
             return [1 if idx % 2 == 0 else 0 for idx in range(max(group["read_size"], 1))]
         return [((group["device_start"] * 7) + idx) & 0xFFFF for idx in range(max(group["read_size"], 1))]
+
+
+    def _session_summary(self) -> Dict[str, Any]:
+        if not self.config:
+            return {}
+        return {
+            "transport": "mitsubishi_mc_protocol_tcp",
+            "host": self.config.get("host"),
+            "port": self.config.get("port"),
+            "frame_type": self.config.get("frame_type"),
+            "plctype": self.config.get("plctype"),
+            "commtype": self.config.get("commtype"),
+            "network": self.config.get("network"),
+            "pc": self.config.get("pc"),
+            "dest_moduleio": self.config.get("dest_moduleio"),
+            "dest_modulesta": self.config.get("dest_modulesta"),
+            "connected": bool(self.connected),
+            "dry_run": bool(self.config.get("dry_run")),
+        }
+
+    def _point_trace(self, point: Dict[str, Any]) -> Dict[str, Any]:
+        return {
+            "name": point.get("name"),
+            "address": point.get("address"),
+            "device": point.get("device"),
+            "device_prefix": point.get("device_prefix"),
+            "device_number": point.get("device_number"),
+            "bit": point.get("bit"),
+            "datatype": point.get("datatype"),
+            "read_words": point.get("read_words"),
+        }
 
     def _load_pymcprotocol(self):
         if self._modules:

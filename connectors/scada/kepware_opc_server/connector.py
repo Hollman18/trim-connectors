@@ -30,13 +30,22 @@ class KepwareOpcServerConnector(BaseConnector):
         "aes256_sha256_rsapss",
     }
 
+    client_factory = None
+
     def __init__(self) -> None:
         super().__init__()
         self.config: Dict[str, Any] = {}
 
     def connect(self, config: dict) -> bool:
         try:
-            resolved = self.resolve_config(config)
+            self.disconnect()
+            prepared = dict(config or {})
+            if prepared.get("endpoint") and not prepared.get("host"):
+                try:
+                    prepared["host"] = self._host_from_endpoint(str(prepared["endpoint"]))
+                except Exception:
+                    pass
+            resolved = self.resolve_config(prepared)
             endpoint = self._resolve_endpoint(resolved)
             timeout_seconds = self._coerce_float(resolved.get("timeout_seconds", self.timeout_seconds), field="timeout_seconds", minimum=0.1)
             self.timeout_seconds = int(timeout_seconds) if float(timeout_seconds).is_integer() else self.timeout_seconds
@@ -72,6 +81,7 @@ class KepwareOpcServerConnector(BaseConnector):
                 vendor="kepware",
                 extra={
                     "protocol": "opcua",
+                    "server_type": "kepware_kepserverex",
                     "port": self._coerce_int(resolved.get("port", self.DEFAULT_PORT), field="port", minimum=1),
                     "security_mode": security_mode,
                     "security_policy": security_policy,
@@ -99,6 +109,7 @@ class KepwareOpcServerConnector(BaseConnector):
                 "browse_root_node_ids": self._coerce_str_list(resolved.get("browse_root_node_ids") or [self.DEFAULT_BROWSE_ROOT], field="browse_root_node_ids"),
                 "browse_max_depth": self._coerce_int(resolved.get("browse_max_depth", 2), field="browse_max_depth", minimum=0),
                 "browse_max_children": self._coerce_int(resolved.get("browse_max_children", 50), field="browse_max_children", minimum=1),
+                "discover_max_nodes": self._coerce_int(resolved.get("discover_max_nodes", 200), field="discover_max_nodes", minimum=1),
                 "read_max_nodes": self._coerce_int(resolved.get("read_max_nodes", 100), field="read_max_nodes", minimum=1),
                 "profiles": self._validate_profiles(resolved.get("profiles")),
                 "server_type": "kepware_kepserverex",
@@ -156,7 +167,7 @@ class KepwareOpcServerConnector(BaseConnector):
 
     def read(self, query: dict) -> dict:
         start = time.time()
-        source = self._last_source or self.source(source_type="scada", vendor="kepware", extra={"protocol": "opcua"})
+        source = self._last_source or self.source(source_type="scada", vendor="kepware", extra={"protocol": "opcua", "server_type": "kepware_kepserverex"})
         try:
             effective_query = self._apply_profile(query)
             node_ids = self._resolve_node_ids(effective_query)
@@ -166,6 +177,8 @@ class KepwareOpcServerConnector(BaseConnector):
                     "mode": "dry_run",
                     "endpoint": self.config.get("endpoint") or self._last_source.get("host"),
                     "requested_nodes": len(node_ids),
+                    "query_node_ids": node_ids,
+                    "server_type": self.config.get("server_type", "kepware_kepserverex"),
                 }
                 if effective_query.get("profile"):
                     metadata["profile"] = effective_query["profile"]
@@ -190,8 +203,10 @@ class KepwareOpcServerConnector(BaseConnector):
             metadata = {
                 "endpoint": self.config.get("endpoint"),
                 "requested_nodes": len(node_ids),
+                "query_node_ids": node_ids,
                 "successful_nodes": len(records),
                 "failed_nodes": len(issues),
+                "server_type": self.config.get("server_type", "kepware_kepserverex"),
             }
             if effective_query.get("profile"):
                 metadata["profile"] = effective_query["profile"]
@@ -206,7 +221,7 @@ class KepwareOpcServerConnector(BaseConnector):
                 )
             if issues:
                 first = issues[0]["error"]
-                return self.fail(source, first["message"], time.time() - start, code=first["code"], details={"issues": issues})
+                return self.fail(source, first["message"], time.time() - start, code=first["code"], details={"issues": issues, "query_node_ids": node_ids})
             return self.ok(source, str(effective_query.get("domain", "raw")), records, metadata, time.time() - start)
         except Exception as exc:
             error_payload = self._error_payload(exc)
@@ -215,7 +230,7 @@ class KepwareOpcServerConnector(BaseConnector):
 
     def test(self) -> dict:
         start = time.time()
-        source = self._last_source or self.source(source_type="scada", vendor="kepware", extra={"protocol": "opcua"})
+        source = self._last_source or self.source(source_type="scada", vendor="kepware", extra={"protocol": "opcua", "server_type": "kepware_kepserverex"})
         try:
             if self.config.get("dry_run"):
                 return self.ok(
@@ -226,12 +241,15 @@ class KepwareOpcServerConnector(BaseConnector):
                         "endpoint": self.config.get("endpoint"),
                         "server_type": "kepware_kepserverex",
                         "transport": "opc.tcp",
+                        "auth_mode": self.config.get("auth_mode"),
                     }],
-                    {"mode": "dry_run", "protocol": "opcua"},
+                    {"mode": "dry_run", "protocol": "opcua", "server_type": "kepware_kepserverex"},
                     time.time() - start,
                 )
             self._ensure_connected()
             endpoints = self._safe_get_endpoints()
+            namespaces = self._safe_get_namespaces()
+            objects_children = self._safe_objects_children_count()
             return self.ok(
                 source,
                 "raw",
@@ -241,12 +259,16 @@ class KepwareOpcServerConnector(BaseConnector):
                     "server_type": "kepware_kepserverex",
                     "transport": "opc.tcp",
                     "endpoint_count": len(endpoints),
+                    "namespace_count": len(namespaces),
+                    "objects_children": objects_children,
                 }],
                 {
                     "protocol": "opcua",
+                    "server_type": "kepware_kepserverex",
                     "security_mode": self.config.get("security_mode"),
                     "security_policy": self.config.get("security_policy"),
                     "endpoints_preview": endpoints[:5],
+                    "namespaces_preview": namespaces[:10],
                 },
                 time.time() - start,
             )
@@ -255,10 +277,11 @@ class KepwareOpcServerConnector(BaseConnector):
             return self.fail(source, error_payload["message"], time.time() - start, code=error_payload["code"], details=error_payload["details"])
 
     def discover(self) -> list:
-        source = self._last_source or self.source(source_type="scada", vendor="kepware", extra={"protocol": "opcua"})
+        source = self._last_source or self.source(source_type="scada", vendor="kepware", extra={"protocol": "opcua", "server_type": "kepware_kepserverex"})
         root_node_ids = (self.config.get("browse_root_node_ids") or [self.DEFAULT_BROWSE_ROOT]) if self.config else [self.DEFAULT_BROWSE_ROOT]
         max_depth = self.config.get("browse_max_depth", 2) if self.config else 2
         max_children = self.config.get("browse_max_children", 50) if self.config else 50
+        discover_max_nodes = self.config.get("discover_max_nodes", 200) if self.config else 200
 
         static_notes = {
             "type": "notes",
@@ -270,6 +293,10 @@ class KepwareOpcServerConnector(BaseConnector):
                 "Kepware can speak many southbound protocols to PLCs/devices, but this connector reads the unified northbound OPC UA exposure.",
                 "Administrative REST or configuration APIs, if present via optional Kepware modules, are out of scope for this runtime connector.",
             ],
+            "metadata": {
+                "server_type": "kepware_kepserverex",
+                "default_port": self.DEFAULT_PORT,
+            },
         }
 
         if self.config.get("dry_run"):
@@ -279,10 +306,10 @@ class KepwareOpcServerConnector(BaseConnector):
                     "type": "browse_preview",
                     "source": source,
                     "items": [
-                        {"node_id": "ns=2;s=Channel1.Device1.Tag1", "browse_name": "Tag1", "display_name": "Tag1", "node_class": "Variable", "depth": 1},
-                        {"node_id": "ns=2;s=Channel1.Device1.Tag2", "browse_name": "Tag2", "display_name": "Tag2", "node_class": "Variable", "depth": 1},
+                        {"node_id": "ns=2;s=Channel1.Device1.Tag1", "browse_name": "Tag1", "display_name": "Tag1", "node_class": "Variable", "depth": 1, "parent_node_id": "i=85"},
+                        {"node_id": "ns=2;s=Channel1.Device1.Tag2", "browse_name": "Tag2", "display_name": "Tag2", "node_class": "Variable", "depth": 1, "parent_node_id": "i=85"},
                     ],
-                    "metadata": {"mode": "dry_run", "root_node_ids": root_node_ids, "browse_max_depth": max_depth},
+                    "metadata": {"mode": "dry_run", "server_type": "kepware_kepserverex", "root_node_ids": root_node_ids, "browse_max_depth": max_depth},
                 },
             ]
 
@@ -291,16 +318,30 @@ class KepwareOpcServerConnector(BaseConnector):
             items: List[Dict[str, Any]] = [static_notes]
             browsed: List[Dict[str, Any]] = []
             for root_node_id in root_node_ids:
+                if len(browsed) >= discover_max_nodes:
+                    break
                 node = self.client.get_node(root_node_id)
-                browsed.extend(self._browse_node(node=node, depth=0, max_depth=max_depth, max_children=max_children, parent_node_id=None))
+                browsed.extend(
+                    self._browse_node(
+                        node=node,
+                        depth=0,
+                        max_depth=max_depth,
+                        max_children=max_children,
+                        max_nodes=discover_max_nodes,
+                        current_count=len(browsed),
+                        parent_node_id=None,
+                    )
+                )
             items.append({
                 "type": "browse_preview",
                 "source": source,
                 "items": browsed,
                 "metadata": {
+                    "server_type": "kepware_kepserverex",
                     "root_node_ids": root_node_ids,
                     "browse_max_depth": max_depth,
                     "browse_max_children": max_children,
+                    "discover_max_nodes": discover_max_nodes,
                     "count": len(browsed),
                 },
             })
@@ -347,12 +388,15 @@ class KepwareOpcServerConnector(BaseConnector):
         return normalized
 
     def _build_client(self, config: Dict[str, Any]):
-        try:
-            from asyncua.sync import Client
-        except Exception as exc:
-            raise ConfigError("asyncua is required for live Kepware OPC UA connectivity") from exc
+        factory = self.client_factory
+        if factory is None:
+            try:
+                from asyncua.sync import Client
+            except Exception as exc:
+                raise ConfigError("asyncua is required for live Kepware OPC UA connectivity") from exc
+            factory = Client
 
-        client = Client(url=config["endpoint"], timeout=config["timeout_seconds"])
+        client = factory(url=config["endpoint"], timeout=config["timeout_seconds"])
         if hasattr(client, "session_timeout"):
             try:
                 client.session_timeout = int(float(config["session_timeout_seconds"]) * 1000)
@@ -392,7 +436,11 @@ class KepwareOpcServerConnector(BaseConnector):
     def _read_single_node(self, node_id: str) -> Dict[str, Any]:
         def _do_read():
             node = self.client.get_node(node_id)
-            return node, node.read_data_value()
+            if hasattr(node, "read_data_value"):
+                return node, node.read_data_value()
+            if hasattr(node, "get_data_value"):
+                return node, node.get_data_value()
+            return node, node.read_value()
 
         try:
             (node, data_value), meta = self.with_retry(_do_read)
@@ -403,10 +451,8 @@ class KepwareOpcServerConnector(BaseConnector):
             else:
                 raise
 
-        value = getattr(data_value, "Value", None)
-        variant = getattr(value, "Value", None)
-        variant_type = getattr(value, "VariantType", None)
-        status_code = getattr(getattr(data_value, "StatusCode", None), "name", None) or str(getattr(data_value, "StatusCode", "Unknown"))
+        raw_value = self._extract_data_value_payload(data_value)
+        status_code = self._extract_status_code(data_value)
         source_timestamp = self._normalize_timestamp(getattr(data_value, "SourceTimestamp", None))
         server_timestamp = self._normalize_timestamp(getattr(data_value, "ServerTimestamp", None))
 
@@ -418,8 +464,8 @@ class KepwareOpcServerConnector(BaseConnector):
             "node_id": node_id,
             "browse_name": self._name_to_string(browse_name),
             "display_name": self._name_to_string(display_name),
-            "value": self._normalize_value(variant),
-            "variant_type": str(variant_type) if variant_type is not None else self._name_to_string(data_type),
+            "value": self._normalize_value(raw_value),
+            "variant_type": self._name_to_string(getattr(getattr(data_value, "Value", None), "VariantType", None)) or self._name_to_string(data_type),
             "data_type": self._name_to_string(data_type),
             "status_code": status_code,
             "quality": "good" if "Good" in status_code else "uncertain" if "Uncertain" in status_code else "bad",
@@ -427,6 +473,20 @@ class KepwareOpcServerConnector(BaseConnector):
             "server_timestamp": server_timestamp,
             "attempts": meta["attempts"],
         }
+
+    def _extract_data_value_payload(self, data_value: Any) -> Any:
+        if hasattr(data_value, "Value"):
+            wrapped = getattr(data_value, "Value", None)
+            if hasattr(wrapped, "Value"):
+                return getattr(wrapped, "Value", None)
+            return wrapped
+        return data_value
+
+    def _extract_status_code(self, data_value: Any) -> str:
+        status = getattr(data_value, "StatusCode", None)
+        if status is None:
+            return "Good"
+        return getattr(status, "name", None) or str(status)
 
     def _safe_get_endpoints(self) -> List[Dict[str, Any]]:
         result = []
@@ -444,9 +504,30 @@ class KepwareOpcServerConnector(BaseConnector):
             pass
         return result
 
-    def _browse_node(self, node: Any, depth: int, max_depth: int, max_children: int, parent_node_id: Optional[str]) -> List[Dict[str, Any]]:
+    def _safe_get_namespaces(self) -> List[str]:
+        try:
+            getter = getattr(self.client, "get_namespace_array", None)
+            namespaces = getter() if callable(getter) else []
+            return [str(item) for item in (namespaces or [])]
+        except Exception:
+            return []
+
+    def _safe_objects_children_count(self) -> int:
+        try:
+            objects = None
+            if hasattr(self.client, "nodes") and getattr(self.client.nodes, "objects", None) is not None:
+                objects = self.client.nodes.objects
+            elif hasattr(self.client, "get_node"):
+                objects = self.client.get_node(self.DEFAULT_BROWSE_ROOT)
+            children = objects.get_children() if objects and hasattr(objects, "get_children") else []
+            return len(children or [])
+        except Exception:
+            return 0
+
+    def _browse_node(self, node: Any, depth: int, max_depth: int, max_children: int, max_nodes: int, current_count: int, parent_node_id: Optional[str]) -> List[Dict[str, Any]]:
+        node_id = self._safe_node_id(node)
         entry = {
-            "node_id": self._name_to_string(self._safe_attr(node, "nodeid", default=None) or self._safe_attr(node, "nodeid", callable_result=False, default=None)),
+            "node_id": node_id,
             "browse_name": self._name_to_string(self._safe_attr(node, "read_browse_name")),
             "display_name": self._name_to_string(self._safe_attr(node, "read_display_name")),
             "node_class": self._name_to_string(self._safe_attr(node, "read_node_class")),
@@ -454,13 +535,15 @@ class KepwareOpcServerConnector(BaseConnector):
             "parent_node_id": parent_node_id,
         }
         items = [entry]
-        if depth >= max_depth:
+        if depth >= max_depth or current_count + len(items) >= max_nodes:
             return items
         children = self._safe_attr(node, "get_children") or []
         if isinstance(children, list):
             children = children[:max_children]
         for child in children:
-            items.extend(self._browse_node(child, depth + 1, max_depth, max_children, entry["node_id"]))
+            if current_count + len(items) >= max_nodes:
+                break
+            items.extend(self._browse_node(child, depth + 1, max_depth, max_children, max_nodes, current_count + len(items), node_id))
         return items
 
     def _reconnect(self) -> None:
@@ -493,6 +576,10 @@ class KepwareOpcServerConnector(BaseConnector):
     def _host_from_endpoint(self, endpoint: str) -> str:
         trimmed = endpoint.replace("opc.tcp://", "", 1)
         return trimmed.split(":", 1)[0].split("/", 1)[0]
+
+    def _safe_node_id(self, node: Any) -> Optional[str]:
+        value = getattr(node, "nodeid", None)
+        return self._name_to_string(value)
 
     def _normalize_security_mode(self, value: Any) -> str:
         raw = str(value or "None").strip()
@@ -539,6 +626,8 @@ class KepwareOpcServerConnector(BaseConnector):
             return value.hex()
         if isinstance(value, list):
             return [self._normalize_value(item) for item in value]
+        if isinstance(value, tuple):
+            return [self._normalize_value(item) for item in value]
         if isinstance(value, dict):
             return {str(k): self._normalize_value(v) for k, v in value.items()}
         return str(value)
@@ -546,6 +635,11 @@ class KepwareOpcServerConnector(BaseConnector):
     def _normalize_timestamp(self, value: Any) -> Optional[str]:
         if value in (None, ""):
             return None
+        if hasattr(value, "isoformat"):
+            try:
+                return value.isoformat()
+            except Exception:
+                return str(value)
         if hasattr(value, "strftime"):
             try:
                 return value.strftime("%Y-%m-%dT%H:%M:%SZ")

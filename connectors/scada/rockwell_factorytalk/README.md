@@ -39,6 +39,8 @@ Why:
 - `discover`: server inventory plus optional search results
 - path resolution: historian point paths and AF Attribute paths to `WebId`
 - retries, structured error mapping, safe logging, dry-run support
+- per-record target trace metadata inherited from the PI Web API runtime base
+- explicit FactoryTalk scope metadata in `test()` and `discover()`
 
 ## Explicitly out of scope
 - FactoryTalk View SE/ME native runtime APIs

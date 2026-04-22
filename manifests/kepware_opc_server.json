@@ -3,7 +3,7 @@
   "category": "scada",
   "runtime": "python",
   "entrypoint": "connectors.scada.kepware_opc_server.connector:KepwareOpcServerConnector",
-  "status": "implemented-v2",
+  "status": "implemented-v2-hardened",
   "priority": 3,
   "auth_type": "credentials",
   "recommended_library": "asyncua",
@@ -28,7 +28,13 @@
     "profiles",
     "partial_results",
     "dry_run",
-    "retry_backoff"
+    "retry_backoff",
+    "namespace_preview",
+    "objects_browse_preview",
+    "discover_depth_limits",
+    "discover_node_limits",
+    "reconnect_on_transient_failure",
+    "sanitized_logging"
   ],
   "domains": [
     "raw",
@@ -39,7 +45,8 @@
   ],
   "notes": [
     "This connector targets Kepware KEPServerEX via its OPC UA server exposure, not OPC DA or individual southbound device protocols.",
+    "Runtime-facing behavior now includes bounded browse discovery, namespace and endpoint previews in test output, reconnect on transient read failures, and more explicit read/discovery metadata for mapping and traceability.",
     "Optional Kepware administrative/web APIs are not implemented as the primary data path here.",
-    "Only real-environment validation remains pending: live endpoint reachability, real node ids, real credentials, and real certificates."
+    "Only real-environment validation remains pending: live endpoint reachability, real node ids, real credentials, enabled security policies, and real certificates."
   ]
 }

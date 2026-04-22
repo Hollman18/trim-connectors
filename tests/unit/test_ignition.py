@@ -137,8 +137,11 @@ class TestIgnitionConnector(unittest.TestCase):
             })
         self.assertEqual(payload["status"], "ok")
         self.assertEqual(payload["data"]["records"][0]["path"], "[default]Plant/Line1/Speed")
+        self.assertEqual(payload["data"]["records"][0]["display_path"], "[default]Plant/Line1/Speed")
+        self.assertEqual(payload["data"]["records"][0]["name"], "Speed")
         self.assertEqual(payload["data"]["records"][0]["value"], 123.4)
         self.assertEqual(payload["data"]["metadata"]["provider"], "default")
+        self.assertEqual(payload["data"]["metadata"]["requested_path_count"], 1)
         validate_payload(payload)
 
     def test_read_history_uses_history_endpoint(self):
@@ -165,6 +168,7 @@ class TestIgnitionConnector(unittest.TestCase):
             })
         self.assertEqual(payload["status"], "ok")
         self.assertEqual(payload["data"]["records"][0]["timestamp"], "2026-04-19T00:00:00Z")
+        self.assertEqual(payload["data"]["records"][0]["path"], "[default]Plant/Line1/Speed")
         self.assertEqual(fake_session.calls[0]["url"], "https://ignition.local:8043/system/webdev/trim_api/api/v1/tags/history")
         validate_payload(payload)
 
@@ -206,8 +210,29 @@ class TestIgnitionConnector(unittest.TestCase):
             items = self.connector.discover()
         browse_items = [item for item in items if item.get("type") == "browse"]
         self.assertTrue(browse_items)
+        self.assertEqual(browse_items[0]["root_path"], "[default]")
         self.assertEqual(browse_items[0]["nodes"][0]["path"], "[default]Folder/Tag_A")
 
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_test_live_reports_configured_endpoints(self):
+        fake_session = FakeSession(responses=[
+            FakeResponse(status_code=200, json_data={"status": "OK"}, url="https://ignition.local:8043/StatusPing"),
+            FakeResponse(status_code=200, json_data={"alive": True}, url="https://ignition.local:8043/system/webdev/trim_api/api/v1/health"),
+        ])
+        with patch("connectors.scada.ignition.connector.requests.Session", return_value=fake_session):
+            self.connector.connect({
+                "base_url": "https://ignition.local:8043",
+                "project": "trim_api",
+                "preflight_on_connect": False,
+            })
+            payload = self.connector.test()
+        self.assertEqual(payload["status"], "ok")
+        record = payload["data"]["records"][0]
+        self.assertIn("configured_endpoints", record)
+        self.assertEqual(record["configured_endpoints"]["read_url"], "https://ignition.local:8043/system/webdev/trim_api/api/v1/tags/read")
+        self.assertTrue(payload["data"]["metadata"]["preflight_summary"]["healthcheck_configured"])
+        validate_payload(payload)

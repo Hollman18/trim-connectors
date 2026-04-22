@@ -12,7 +12,7 @@ Conector realista para **InfluxDB v2 / Cloud** basado en el cliente oficial `inf
 - `connect`: normaliza config, crea `InfluxDBClient`, hace `ping()` y soporta `dry_run`
 - `test`: valida reachability, `health()` y buckets visibles para el token
 - `read`: lecturas Flux reales, tanto estructuradas como raw con guardrails de solo lectura
-- `discover`: buckets + measurements + field keys + tag keys vía Flux schema helpers
+- `discover`: buckets + measurements + field keys + tag keys vía Flux schema helpers, enriqueciendo bucket metadata (`bucket_id`, `org_id`, `retention_rules`, `bucket_visible`) cuando el token puede verla
 
 ## Config mínima
 ```json

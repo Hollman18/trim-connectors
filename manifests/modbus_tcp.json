@@ -8,7 +8,7 @@
   "auth_type": "ip_port",
   "recommended_library": "pymodbus",
   "license_status": "approved",
-  "compatibility_status": "high",
+  "compatibility_status": "local_validated",
   "network_requirements": [
     "tcp/502"
   ],
@@ -21,7 +21,9 @@
     "typed_decode",
     "points",
     "profiles",
-    "bitmask_flags"
+    "bitmask_flags",
+    "preflight_summary",
+    "query_trace"
   ],
   "domains": [
     "raw",

@@ -3,22 +3,46 @@
   "category": "erp",
   "runtime": "python",
   "entrypoint": "connectors.erp.acumatica.connector:AcumaticaConnector",
-  "status": "skeleton",
+  "status": "implemented-locally-hardened",
   "priority": 3,
   "auth_type": "credentials",
   "recommended_library": "requests",
   "license_status": "review",
-  "compatibility_status": "unknown",
-  "network_requirements": [],
-  "sdk_requirements": [],
+  "compatibility_status": "local_validated_remote_pending",
+  "network_requirements": [
+    "HTTPS reachability to the Acumatica tenant base URL",
+    "Valid user credentials and tenant/company context when required by the deployment",
+    "Published contract-based endpoints and/or OData entity sets for the desired reads"
+  ],
+  "sdk_requirements": [
+    "Python package requests"
+  ],
   "supports": [
     "connect",
     "test",
     "read",
-    "discover"
+    "discover",
+    "session_cookie_auth",
+    "contract_based_rest_reads",
+    "odata_reads",
+    "entity_endpoint_discovery",
+    "odata_discovery",
+    "profiles",
+    "dry_run",
+    "query_trace_metadata",
+    "structured_error_reporting",
+    "mutation_guardrails"
   ],
   "domains": [
-    "raw"
+    "raw",
+    "sales",
+    "finance",
+    "inventory",
+    "procurement"
   ],
-  "notes": []
+  "notes": [
+    "This connector intentionally uses Acumatica session-based login plus contract-based REST and OData reads rather than pretending universal schema support.",
+    "Field and entity availability remain tenant-specific because Acumatica often carries custom endpoints, contracts and customizations.",
+    "The remaining real work is validation against a live tenant with actual permissions, published endpoints, versions and custom packages."
+  ]
 }

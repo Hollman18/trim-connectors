@@ -196,7 +196,13 @@ PYTHONPATH=/root/trim-connectors python3 scripts/test_connector.py --connector i
 - tags/historian reales
 - shape exacto del JSON real del wrapper del cliente
 
+## Hardening runtime-facing añadido
+- metadata/source explícitos como `product=ignition_tag_historian` y `historian_mode=true`
+- endpoints historian/browse visibles en `read()` y `test()` para mejor trazabilidad operacional
+- `discover()` añade notas específicas del alias historian y ejemplos dry-run centrados en history/current
+- sin fingir validación de campo: la deuda real sigue siendo solo gateway/proyecto/auth/historian reales
+
 ## Madurez real
-**implemented-v2**
+**implemented-locally-hardened**
 
 A nivel local está completo y usable. Lo único pendiente para elevar confianza es validación end-to-end contra un gateway Ignition real con historian expuesto.

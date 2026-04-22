@@ -204,8 +204,8 @@ class TestRESTAPIConnector(unittest.TestCase):
         self.assertTrue(ok)
         calls = []
         responses = [
-            FakeResponse(json_data={"data": {"items": [{"id": 1}, {"id": 2}]}}),
-            FakeResponse(json_data={"data": {"items": [{"id": 3}]}}),
+            FakeResponse(json_data={"data": {"items": [{"id": 1}, {"id": 2}]}, "count": 2}),
+            FakeResponse(json_data={"data": {"items": [{"id": 3}]}, "count": 1, "next": None}),
         ]
 
         def fake_request(method, url, **kwargs):
@@ -222,6 +222,13 @@ class TestRESTAPIConnector(unittest.TestCase):
         self.assertEqual(calls[0]["kwargs"]["params"]["site"], "B")
         self.assertEqual(calls[0]["kwargs"]["headers"]["X-Profile"], "assets")
         self.assertEqual(calls[1]["kwargs"]["params"]["page"], 2)
+        self.assertEqual(payload["data"]["metadata"]["request_url"], "https://api.example.com/v1/assets?limit=50&site=B")
+        self.assertEqual(payload["data"]["metadata"]["record_count"], 3)
+        self.assertEqual(payload["data"]["metadata"]["count"], 1)
+        self.assertEqual(payload["data"]["metadata"]["visited_urls"], [
+            "https://api.example.com/test",
+            "https://api.example.com/test",
+        ])
 
     def test_read_unknown_profile_returns_config_error(self):
         self.connector.connect({"base_url": "https://api.example.com", "profiles": {"known": {"path": "/v1/known"}}})

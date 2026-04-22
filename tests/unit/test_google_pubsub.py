@@ -244,13 +244,34 @@ class TestGooglePubSubConnector(unittest.TestCase):
         pubsub_module, sdk_patch = self._patch_sdk()
         with sdk_patch:
             self.assertTrue(self.connector.connect({"project_id": "demo-project", "subscription": "orders-sub"}))
-            payload = self.connector.read({"mode": "pull", "ack_messages": True, "max_messages": 5})
+            payload = self.connector.read({"mode": "pull", "ack_messages": True, "max_messages": 1})
 
         self.assertEqual(payload["status"], "ok")
         validate_payload(payload)
         self.assertEqual(payload["data"]["metadata"]["acked_count"], 1)
         self.assertEqual(payload["data"]["records"][0]["data_encoding"], "utf8")
         self.assertEqual(pubsub_module.subscribers[0].ack_calls[0]["ack_ids"], ["ack-1"])
+
+    def test_read_pull_returns_partial_when_under_requested_max(self):
+        _, sdk_patch = self._patch_sdk()
+        with sdk_patch:
+            self.assertTrue(self.connector.connect({"project_id": "demo-project", "subscription": "orders-sub"}))
+            payload = self.connector.read({"mode": "pull", "max_messages": 5})
+
+        self.assertEqual(payload["status"], "partial")
+        self.assertEqual(payload["error"]["code"], "read_partial")
+        self.assertEqual(payload["data"]["metadata"]["returned_count"], 1)
+
+    def test_read_pull_returns_partial_when_empty(self):
+        _, sdk_patch = self._patch_sdk()
+        with sdk_patch:
+            self.assertTrue(self.connector.connect({"project_id": "demo-project", "subscription": "orders-sub"}))
+            self.connector._subscriber.pull_response = FakePullResponse([])
+            payload = self.connector.read({"mode": "pull", "max_messages": 1})
+
+        self.assertEqual(payload["status"], "partial")
+        self.assertEqual(payload["error"]["code"], "read_empty")
+        self.assertEqual(payload["data"]["records"], [])
 
     def test_read_topic_metadata(self):
         _, sdk_patch = self._patch_sdk()
@@ -278,7 +299,7 @@ class TestGooglePubSubConnector(unittest.TestCase):
                     ),
                 )
             ])
-            payload = self.connector.read({"mode": "pull"})
+            payload = self.connector.read({"mode": "pull", "max_messages": 1})
 
         self.assertEqual(payload["status"], "ok")
         self.assertEqual(payload["data"]["records"][0]["data_encoding"], "base64")
@@ -294,6 +315,8 @@ class TestGooglePubSubConnector(unittest.TestCase):
         self.assertEqual(test_payload["status"], "ok")
         validate_payload(test_payload)
         entity_types = {item["entity_type"] for item in discovered}
+        self.assertIn("scope", entity_types)
+        self.assertIn("inventory_summary", entity_types)
         self.assertIn("topic", entity_types)
         self.assertIn("subscription", entity_types)
         self.assertIn("topic_subscription", entity_types)
@@ -320,6 +343,26 @@ class TestGooglePubSubConnector(unittest.TestCase):
                     "project_id": "demo-project",
                     "auth_mode": "service_account_info",
                     "service_account_info": {"client_email": "svc@example.com", "private_key": "secret"},
+                    "dry_run": True,
+                })
+
+        start_events = [entry for entry in captured if entry[1] == "google_pubsub.connect.start"]
+        self.assertTrue(start_events)
+        self.assertEqual(start_events[0][2]["config"]["service_account_info"]["private_key"], "***")
+
+    def test_connect_redacts_service_account_info_json_string_in_logs(self):
+        _, sdk_patch = self._patch_sdk()
+        captured = []
+
+        def fake_log(level, event, **context):
+            captured.append((level, event, context))
+
+        with sdk_patch:
+            with patch("connectors.integrations.google_pubsub.connector.log_event", side_effect=fake_log):
+                self.connector.connect({
+                    "project_id": "demo-project",
+                    "auth_mode": "service_account_info",
+                    "service_account_info": json.dumps({"client_email": "svc@example.com", "private_key": "secret"}),
                     "dry_run": True,
                 })
 

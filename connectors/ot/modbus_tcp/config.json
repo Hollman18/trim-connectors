@@ -60,7 +60,9 @@
       "string_encoding",
       "string_strip",
       "bitmask",
-      "flags"
+      "flags",
+      "preflight_summary",
+      "query_trace"
     ]
   },
   "operational_notes": [
@@ -69,6 +71,7 @@
     "The connector attempts one reconnect path after a failed live read to tolerate stale sockets.",
     "Profiles and points improve plant-readability but still depend on an externally validated register map.",
     "String decoding requires explicit count because vendor maps differ in fixed-length text conventions.",
-    "Bitmask and flags apply to decoded numeric registers, not coil/discrete boolean reads."
+    "Bitmask and flags apply to decoded numeric registers, not coil/discrete boolean reads.",
+    "Read metadata includes preflight_summary and query_trace for runtime-facing traceability."
   ]
 }

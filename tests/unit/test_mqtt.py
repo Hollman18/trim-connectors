@@ -315,6 +315,23 @@ class TestMQTTConnector(unittest.TestCase):
         payload = self.connector._reason_code_to_payload(128)
         self.assertTrue(self.connector._is_subscribe_failure(payload))
 
+    def test_test_exposes_runtime_preflight_metadata(self):
+        self.connector.connect(self._config(dry_run=True, transport="websockets", websocket_path="/mqtt"))
+        payload = self.connector.test()
+        self.assertEqual(payload["status"], "ok")
+        self.assertEqual(payload["data"]["metadata"]["scope"], "connectivity_only")
+        self.assertEqual(payload["data"]["metadata"]["preflight"]["transport"], "websockets")
+        self.assertEqual(payload["data"]["metadata"]["preflight"]["websocket_path"], "/mqtt")
+        self.assertIn("payload_mode", payload["data"]["metadata"]["supported_query_fields"])
+
+    def test_discover_returns_runtime_preflight_shape(self):
+        self.connector.connect(self._config(dry_run=True))
+        payload = self.connector.discover()
+        self.assertEqual(payload[0]["mode"], "dry_run")
+        self.assertEqual(payload[0]["scope"], "runtime_preflight")
+        self.assertFalse(payload[0]["supports_live_catalog"])
+        self.assertIn("topic", payload[0]["supported_query_fields"])
+
     def test_disconnect_stops_loop(self):
         client = FakeClient()
         self.connector.client = client

@@ -24,6 +24,9 @@ from core.errors import (
 from core.logging import log_event
 
 
+DOMAIN_VALUES = {"raw", "production", "maintenance", "energy", "quality"}
+
+
 class BeckhoffAdsConnector(BaseConnector):
     """Beckhoff ADS / TwinCAT connector over pyads.
 
@@ -220,6 +223,8 @@ class BeckhoffAdsConnector(BaseConnector):
                     "operation": effective["operation"],
                     "requested": len(records),
                     "catalog_records": len(self._catalog),
+                    "session": self._session_summary(),
+                    "addressing": self._query_trace(requested),
                 }
                 if effective.get("profile"):
                     metadata["profile"] = effective["profile"]
@@ -249,6 +254,8 @@ class BeckhoffAdsConnector(BaseConnector):
                 "succeeded": len(records),
                 "failed": len(errors),
                 "catalog_records": len(self._catalog),
+                "session": self._session_summary(),
+                "addressing": self._query_trace(requested),
             }
             if effective.get("profile"):
                 metadata["profile"] = effective["profile"]
@@ -296,6 +303,7 @@ class BeckhoffAdsConnector(BaseConnector):
                     {
                         "mode": "dry_run",
                         "route": self._route_summary(self.config),
+                        "session": self._session_summary(),
                     },
                     time.time() - start,
                 )
@@ -327,6 +335,7 @@ class BeckhoffAdsConnector(BaseConnector):
                     "mode": "live",
                     "route": self._route_summary(self.config),
                     "device_info": device_info,
+                    "session": self._session_summary(),
                 },
                 time.time() - start,
             )
@@ -354,6 +363,17 @@ class BeckhoffAdsConnector(BaseConnector):
                 "ams_net_id": self.config.get("ams_net_id") if self.config else None,
                 "ams_port": self.config.get("ams_port") if self.config else self.DEFAULT_AMS_PORT,
                 "route": self._route_summary(self.config) if self.config else {},
+            },
+            {
+                "type": "session_semantics",
+                "source": source,
+                "transport": "ads",
+                "defaults": {"ams_port": 851},
+                "read_semantics": [
+                    "Symbol reads prefer TwinCAT runtime symbol names and keep requested_symbol for traceability.",
+                    "Raw reads require index_group/index_offset plus plc_datatype for deterministic decoding.",
+                    "Route helpers are configuration conveniences, not proof that a real bidirectional ADS route is valid in the field.",
+                ],
             },
         ]
         if self._catalog:
@@ -463,6 +483,7 @@ class BeckhoffAdsConnector(BaseConnector):
             raise ConfigError("symbols must be a list")
         if effective.get("raw_items") is not None and not isinstance(effective.get("raw_items"), list):
             raise ConfigError("raw_items must be a list")
+        effective["domain"] = self._normalize_domain(effective.get("domain", "raw"))
         return effective
 
     def _apply_profile(self, query: Dict[str, Any]) -> Dict[str, Any]:
@@ -497,7 +518,10 @@ class BeckhoffAdsConnector(BaseConnector):
             unknown = sorted(set(profile.keys()) - allowed)
             if unknown:
                 raise ConfigError(f"profile {name} contains unsupported fields: {', '.join(unknown)}")
-            out[str(name)] = dict(profile)
+            candidate = dict(profile)
+            if "domain" in candidate:
+                candidate["domain"] = self._normalize_domain(candidate.get("domain"))
+            out[str(name)] = candidate
         return out
 
     def _create_client(self, pyads: Any, config: Dict[str, Any]):
@@ -876,6 +900,41 @@ class BeckhoffAdsConnector(BaseConnector):
             "route_name": config.get("route_name"),
         }
 
+
+    def _session_summary(self) -> Dict[str, Any]:
+        if not self.config:
+            return {}
+        return {
+            "transport": "ads",
+            "host": self.config.get("host"),
+            "ams_net_id": self.config.get("ams_net_id"),
+            "ams_port": self.config.get("ams_port"),
+            "connected": bool(self.connected),
+            "dry_run": bool(self._dry_run),
+            "route": self._route_summary(self.config),
+        }
+
+    def _query_trace(self, items: List[Dict[str, Any]]) -> Dict[str, Any]:
+        return {
+            "symbols": [
+                {
+                    "symbol": item.get("symbol"),
+                    "requested_symbol": item.get("requested_symbol"),
+                    "plc_datatype": item.get("plc_datatype"),
+                }
+                for item in items if item.get("kind") == "symbol"
+            ],
+            "raw_items": [
+                {
+                    "target": item.get("target"),
+                    "index_group": item.get("index_group"),
+                    "index_offset": item.get("index_offset"),
+                    "plc_datatype": item.get("plc_datatype"),
+                }
+                for item in items if item.get("kind") == "raw"
+            ],
+        }
+
     def _ensure_connected(self) -> None:
         if not self.connected or self.client is None:
             raise ConfigError("Connector is not connected")
@@ -919,6 +978,12 @@ class BeckhoffAdsConnector(BaseConnector):
         if isinstance(value, tuple):
             return [self._sanitize_for_log(item) for item in value]
         return value
+
+    def _normalize_domain(self, value: Any) -> str:
+        domain = str(value or "raw").strip().lower()
+        if domain not in DOMAIN_VALUES:
+            raise ConfigError("domain must be one of: raw, production, maintenance, energy, quality")
+        return domain
 
     def _coerce_bool(self, value: Any, *, field: str) -> bool:
         if isinstance(value, bool):

@@ -21,6 +21,8 @@
     "metadata_path",
     "service_root_path",
     "user_agent",
+    "connect_preflight",
+    "profiles",
     "dry_run"
   ],
   "defaults": {
@@ -33,6 +35,15 @@
     "max_pages": 10,
     "metadata_path": "/Metadata/DataEntities",
     "service_root_path": "/data",
-    "user_agent": "trim-d365fo-connector/1.0"
+    "user_agent": "trim-d365fo-connector/1.0",
+    "connect_preflight": false
+  },
+  "profiles": {
+    "customers_usmf": {
+      "entity": "CustomersV3",
+      "company": "usmf",
+      "select": ["CustomerAccount", "OrganizationName", "dataAreaId"],
+      "top": 100
+    }
   }
 }

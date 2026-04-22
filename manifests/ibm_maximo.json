@@ -35,7 +35,11 @@
     "pagination_nextpage",
     "structured_http_error_mapping",
     "retry_on_transient_errors",
-    "sanitized_logging"
+    "sanitized_logging",
+    "maintenance_domain_inference",
+    "trace_metadata_passthrough",
+    "preflight_status_capture",
+    "identifier_field_hints"
   ],
   "domains": [
     "raw",
@@ -46,6 +50,8 @@
   "notes": [
     "Primary integration path is HTTP REST/OSLC via /maximo/oslc/os or /maximo/api/os, which is the most maintainable and tenant-flexible surface for this repo.",
     "Discovery is intentionally best-effort because published object structures, metadata endpoints and path conventions vary substantially by Maximo/Manage tenant and deployment style.",
+    "Runtime responses now expose request URL, pagination traversal, identifier-field hints and best-effort trace/correlation headers to improve downstream observability without mutating tenant payloads.",
+    "Object-structure reads infer maintenance domain for asset/service/location style resources; exact path reads stay raw unless the caller overrides domain explicitly.",
     "Supports multiple practical auth modes including MaxAuth, bearer, cookie and custom headers without forcing a single IAM model.",
     "Remaining uncertainty is limited to tenant-specific routes, credentials, permissions, published object structures and actual field/filter exposure in the target environment."
   ]

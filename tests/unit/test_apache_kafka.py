@@ -182,11 +182,12 @@ class TestApacheKafkaConnector(unittest.TestCase):
 
     def test_connect_live_topic_check(self):
         with self._patch_sdk():
-            ok = self.connector.connect({
-                "bootstrap_servers": "broker1:9092,broker2:9092",
-                "topic": "factory.events",
-                "connect_check": "topic",
-            })
+            with patch.object(self.connector, "_tcp_preflight_bootstrap_servers", return_value=None):
+                ok = self.connector.connect({
+                    "bootstrap_servers": "broker1:9092,broker2:9092",
+                    "topic": "factory.events",
+                    "connect_check": "topic",
+                })
 
         self.assertTrue(ok)
         self.assertTrue(self.connector.connected)
@@ -205,7 +206,8 @@ class TestApacheKafkaConnector(unittest.TestCase):
 
     def test_read_consume_returns_ok(self):
         with self._patch_sdk():
-            self.assertTrue(self.connector.connect({"bootstrap_servers": "broker1:9092", "topic": "factory.events"}))
+            with patch.object(self.connector, "_tcp_preflight_bootstrap_servers", return_value=None):
+                self.assertTrue(self.connector.connect({"bootstrap_servers": "broker1:9092", "topic": "factory.events"}))
             consumer = self.connector._ensure_consumer()
             consumer.poll_responses = [
                 FakeMessage("factory.events", 0, 10, value=b'{"value":1}', key=b"k1", headers=[("source", b"plc")]),
@@ -223,7 +225,8 @@ class TestApacheKafkaConnector(unittest.TestCase):
 
     def test_read_consume_returns_partial_when_under_target(self):
         with self._patch_sdk():
-            self.assertTrue(self.connector.connect({"bootstrap_servers": "broker1:9092", "topic": "factory.events"}))
+            with patch.object(self.connector, "_tcp_preflight_bootstrap_servers", return_value=None):
+                self.assertTrue(self.connector.connect({"bootstrap_servers": "broker1:9092", "topic": "factory.events"}))
             consumer = self.connector._ensure_consumer()
             consumer.poll_responses = [FakeMessage("factory.events", 0, 10, value=b"hello", key=b"k1")]
             payload = self.connector.read({"mode": "consume", "topic": "factory.events", "max_messages": 2, "read_timeout_seconds": 0.1, "poll_timeout_seconds": 0.01})
@@ -234,7 +237,8 @@ class TestApacheKafkaConnector(unittest.TestCase):
 
     def test_read_partition_offsets(self):
         with self._patch_sdk():
-            self.assertTrue(self.connector.connect({"bootstrap_servers": "broker1:9092", "topic": "factory.events"}))
+            with patch.object(self.connector, "_tcp_preflight_bootstrap_servers", return_value=None):
+                self.assertTrue(self.connector.connect({"bootstrap_servers": "broker1:9092", "topic": "factory.events"}))
             consumer = self.connector._ensure_consumer()
             consumer.watermark_map = {
                 ("factory.events", 0): (0, 101),
@@ -249,7 +253,8 @@ class TestApacheKafkaConnector(unittest.TestCase):
 
     def test_read_topic_metadata(self):
         with self._patch_sdk():
-            self.assertTrue(self.connector.connect({"bootstrap_servers": "broker1:9092", "topic": "factory.events"}))
+            with patch.object(self.connector, "_tcp_preflight_bootstrap_servers", return_value=None):
+                self.assertTrue(self.connector.connect({"bootstrap_servers": "broker1:9092", "topic": "factory.events"}))
             payload = self.connector.read({"mode": "topic_metadata", "topic": "factory.events"})
 
         self.assertEqual(payload["status"], "ok")
@@ -258,7 +263,8 @@ class TestApacheKafkaConnector(unittest.TestCase):
 
     def test_read_binary_payload_uses_base64(self):
         with self._patch_sdk():
-            self.assertTrue(self.connector.connect({"bootstrap_servers": "broker1:9092", "topic": "factory.events"}))
+            with patch.object(self.connector, "_tcp_preflight_bootstrap_servers", return_value=None):
+                self.assertTrue(self.connector.connect({"bootstrap_servers": "broker1:9092", "topic": "factory.events"}))
             consumer = self.connector._ensure_consumer()
             consumer.poll_responses = [FakeMessage("factory.events", 0, 10, value=b"\xff\x00\x10")]
             payload = self.connector.read({"mode": "consume", "topic": "factory.events", "max_messages": 1, "read_timeout_seconds": 0.1, "poll_timeout_seconds": 0.01})
@@ -269,7 +275,8 @@ class TestApacheKafkaConnector(unittest.TestCase):
 
     def test_test_and_discover(self):
         with self._patch_sdk():
-            self.assertTrue(self.connector.connect({"bootstrap_servers": "broker1:9092", "topic": "factory.events"}))
+            with patch.object(self.connector, "_tcp_preflight_bootstrap_servers", return_value=None):
+                self.assertTrue(self.connector.connect({"bootstrap_servers": "broker1:9092", "topic": "factory.events"}))
             consumer = self.connector._ensure_consumer()
             consumer.watermark_map = {("factory.events", 0): (0, 101), ("factory.events", 1): (5, 205)}
             test_payload = self.connector.test()
@@ -286,7 +293,8 @@ class TestApacheKafkaConnector(unittest.TestCase):
 
     def test_discover_can_include_internal_topics(self):
         with self._patch_sdk():
-            self.assertTrue(self.connector.connect({"bootstrap_servers": "broker1:9092", "include_internal_topics": True}))
+            with patch.object(self.connector, "_tcp_preflight_bootstrap_servers", return_value=None):
+                self.assertTrue(self.connector.connect({"bootstrap_servers": "broker1:9092", "include_internal_topics": True}))
             discovered = self.connector.discover()
 
         topic_names = {item.get("name") for item in discovered if item.get("entity_type") == "topic"}
@@ -294,11 +302,37 @@ class TestApacheKafkaConnector(unittest.TestCase):
 
     def test_read_missing_topic_maps_to_read_error(self):
         with self._patch_sdk():
-            self.assertTrue(self.connector.connect({"bootstrap_servers": "broker1:9092", "topic": "factory.events"}))
+            with patch.object(self.connector, "_tcp_preflight_bootstrap_servers", return_value=None):
+                self.assertTrue(self.connector.connect({"bootstrap_servers": "broker1:9092", "topic": "factory.events"}))
             payload = self.connector.read({"mode": "topic_metadata", "topic": "missing.topic"})
 
         self.assertEqual(payload["status"], "error")
         self.assertEqual(payload["error"]["code"], "read_error")
+
+    def test_read_consume_ignores_partition_eof_messages(self):
+        with self._patch_sdk():
+            with patch.object(self.connector, "_tcp_preflight_bootstrap_servers", return_value=None):
+                self.assertTrue(self.connector.connect({"bootstrap_servers": "broker1:9092", "topic": "factory.events"}))
+            consumer = self.connector._ensure_consumer()
+            consumer.poll_responses = [
+                FakeMessage("factory.events", 0, 10, error=FakeKafkaError("Partition EOF")),
+                FakeMessage("factory.events", 0, 11, value=b"hello"),
+            ]
+            payload = self.connector.read({"mode": "consume", "topic": "factory.events", "max_messages": 1, "read_timeout_seconds": 0.1, "poll_timeout_seconds": 0.01})
+
+        self.assertEqual(payload["status"], "ok")
+        validate_payload(payload)
+        self.assertEqual(payload["data"]["metadata"]["partition_eof_events"], 1)
+        self.assertEqual(payload["data"]["records"][0]["offset"], 11)
+
+    def test_read_rejects_offset_without_partition(self):
+        with self._patch_sdk():
+            with patch.object(self.connector, "_tcp_preflight_bootstrap_servers", return_value=None):
+                self.assertTrue(self.connector.connect({"bootstrap_servers": "broker1:9092", "topic": "factory.events"}))
+            payload = self.connector.read({"mode": "consume", "topic": "factory.events", "offset": 10})
+
+        self.assertEqual(payload["status"], "error")
+        self.assertEqual(payload["error"]["code"], "config_error")
 
     def test_connect_redacts_password_in_logs(self):
         captured = []

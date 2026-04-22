@@ -19,6 +19,7 @@ from core.errors import (
     ReadError,
     TransientConnectionError,
 )
+from core.logging import log_event
 
 logger = logging.getLogger(__name__)
 
@@ -83,7 +84,7 @@ class GeProficyHistorianConnector(BaseConnector):
             }
             self.config = normalized
             self.connected = True
-            self.source(
+            source = self.source(
                 host=normalized["base_url"],
                 source_type="scada",
                 vendor="ge_digital",
@@ -93,6 +94,13 @@ class GeProficyHistorianConnector(BaseConnector):
                     "api_path": normalized["api_path"],
                     "auth_mode": normalized["auth_mode"],
                 },
+            )
+            log_event(
+                "info",
+                "ge_proficy_historian.connect.configured",
+                connector=self.connector_id,
+                source=source,
+                config=self._sanitize_for_log(normalized),
             )
 
             if normalized.get("dry_run"):
@@ -108,6 +116,13 @@ class GeProficyHistorianConnector(BaseConnector):
             return True
         except Exception as exc:
             logger.warning("GE Proficy Historian connect failed: %s", exc)
+            log_event(
+                "error",
+                "ge_proficy_historian.connect.failed",
+                connector=self.connector_id,
+                error=str(exc),
+                config=self._sanitize_for_log(dict(config or {})),
+            )
             self.connected = False
             self.client = None
             self.config = {}
@@ -184,9 +199,20 @@ class GeProficyHistorianConnector(BaseConnector):
             metadata = {
                 "operation": effective["operation"],
                 "requested_tags": len(tags),
+                "resolved_tags": [item.get("tag_name") for item in tags],
                 "record_count": len(records),
                 "failed_tags": len(issues),
                 "transport": "rest",
+                "current_value_template": self.config.get("current_value_path_template"),
+                "history_template": self.config.get("history_path_template"),
+                "request_params": self._sanitize_for_log(dict(effective.get("params") or {})),
+                "start_time": effective.get("start_time"),
+                "end_time": effective.get("end_time"),
+                "relative_range": {
+                    "hours": effective.get("range_hours"),
+                    "minutes": effective.get("range_minutes"),
+                    "seconds": effective.get("range_seconds"),
+                },
             }
             elapsed = time.time() - start
             if issues and records:
@@ -204,6 +230,14 @@ class GeProficyHistorianConnector(BaseConnector):
             return self.ok(source, str(effective.get("domain", "raw")), records, metadata, elapsed)
         except Exception as exc:
             error_payload = self._error_payload(exc)
+            log_event(
+                "error",
+                "ge_proficy_historian.read.failed",
+                connector=self.connector_id,
+                source=source,
+                error=error_payload,
+                query=self._sanitize_for_log(dict(query or {})),
+            )
             return self.fail(source, error_payload["message"], time.time() - start, code=error_payload["code"], details=error_payload["details"])
 
     def test(self) -> dict:
@@ -236,6 +270,7 @@ class GeProficyHistorianConnector(BaseConnector):
             )
             tags_payload = self._normalize_response(tags_response)
             tags = self._extract_items(tags_payload)
+            normalized_tags = [self._normalize_discovered_tag(item) for item in tags]
 
             return self.ok(
                 source,
@@ -244,12 +279,15 @@ class GeProficyHistorianConnector(BaseConnector):
                     "test": "connected",
                     "health_url": self.client["health_url"],
                     "tags_url": self.client["tags_url"],
-                    "tag_preview_count": len(tags),
+                    "tag_preview_count": len(normalized_tags),
                 }],
                 {
                     "auth_mode": self.config.get("auth_mode"),
                     "health": self._scalar_fields(health_payload),
-                    "tags_preview": tags[:5],
+                    "tags_preview": normalized_tags[:5],
+                    "health_status_code": health_response.status_code,
+                    "tags_status_code": tags_response.status_code,
+                    "discover_query": self.config.get("discover_query"),
                 },
                 time.time() - start,
             )
@@ -310,13 +348,17 @@ class GeProficyHistorianConnector(BaseConnector):
                 operation="discover_tags",
             )
             tags_payload = self._normalize_response(tags_response)
-            tags = self._extract_items(tags_payload)
+            tags = [self._normalize_discovered_tag(item) for item in self._extract_items(tags_payload)]
             items.append(
                 {
                     "type": "tags",
                     "source": source,
                     "items": tags[: int(self.config.get("discover_preview_limit", 25))],
-                    "metadata": {"count": len(tags)},
+                    "metadata": {
+                        "count": len(tags),
+                        "tags_url": self.client["tags_url"],
+                        "query": self.config.get("discover_query"),
+                    },
                 }
             )
             return items
@@ -539,7 +581,17 @@ class GeProficyHistorianConnector(BaseConnector):
             self._raise_for_status(response, operation=operation)
             return response
 
-        response, _retry_info = self.with_retry(do_request)
+        response, retry_info = self.with_retry(do_request)
+        log_event(
+            "info",
+            "ge_proficy_historian.http.request",
+            connector=self.connector_id,
+            operation=operation,
+            method=method,
+            url=url,
+            status_code=response.status_code,
+            retry=retry_info,
+        )
         return response
 
     def _raise_for_status(self, response: requests.Response, *, operation: str) -> None:
@@ -631,6 +683,15 @@ class GeProficyHistorianConnector(BaseConnector):
                 if isinstance(value, list):
                     return value
         return []
+
+    def _normalize_discovered_tag(self, item: Any) -> Dict[str, Any]:
+        if isinstance(item, dict):
+            tag_name = item.get("tagName") or item.get("TagName") or item.get("name") or item.get("Name") or item.get(self.config.get("tag_name_field", "tagName"))
+            normalized = dict(item)
+            if tag_name not in (None, ""):
+                normalized.setdefault("tag_name", str(tag_name))
+            return normalized
+        return {"tag_name": str(item)}
 
     def _records_from_payload(self, payload: Any) -> List[dict]:
         if isinstance(payload, list):

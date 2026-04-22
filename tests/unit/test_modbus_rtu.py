@@ -109,6 +109,8 @@ class TestModbusRTUConnector(unittest.TestCase):
         self.assertEqual(payload["status"], "ok")
         self.assertEqual(len(payload["data"]["records"]), 3)
         self.assertEqual(payload["data"]["metadata"]["serial_port"], "/dev/ttyUSB0")
+        self.assertEqual(payload["data"]["metadata"]["query_trace"]["mode"], "single")
+        self.assertEqual(payload["data"]["metadata"]["preflight_summary"]["transport"], "serial_rtu")
         validate_payload(payload)
 
     def test_read_float32_with_scale_offset(self):

@@ -30,6 +30,8 @@
     "execute_kw_readonly_by_default",
     "profiles",
     "dry_run_request_preview",
+    "request_preview_metadata",
+    "search_result_id_mapping",
     "ir_model_discovery",
     "field_metadata_discovery",
     "structured_logging",

@@ -3,12 +3,12 @@
   "category": "scada",
   "runtime": "python",
   "entrypoint": "connectors.scada.siemens_wincc.connector:SiemensWinccConnector",
-  "status": "implemented-v2",
+  "status": "implemented-v2-hardened",
   "priority": 2,
   "auth_type": "credentials",
   "recommended_library": "asyncua",
   "license_status": "approved",
-  "compatibility_status": "probable",
+  "compatibility_status": "local_validated_remote_pending",
   "network_requirements": [
     "tcp/4840"
   ],
@@ -20,9 +20,14 @@
     "discover",
     "opcua_northbound",
     "node_reads",
+    "single_tag_reads",
+    "multi_tag_reads",
+    "profiles",
     "partial_results",
     "browse_discovery",
     "security_mode_policy",
+    "preflight_on_connect",
+    "namespace_preview",
     "dry_run",
     "retry_backoff"
   ],
@@ -36,6 +41,6 @@
     "Coverage is intentionally limited to Siemens WinCC deployments exposed through OPC UA.",
     "This connector is northbound OPC UA-oriented and does not pretend to cover every WinCC runtime/API variant.",
     "Native WinCC OA APIs and proprietary historian/archive access are out of scope for this connector version.",
-    "Real validation still depends on a WinCC endpoint that actually exposes the expected OPC UA namespace, security settings and node model."
+    "Runtime-facing preflight, test and bounded discovery now provide stronger traceability, but real validation still depends on a WinCC endpoint that actually exposes the expected OPC UA namespace, security settings and node model."
   ]
 }

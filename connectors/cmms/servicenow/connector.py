@@ -154,15 +154,18 @@ class ServiceNowConnector(BaseConnector):
             mode = self._resolve_read_mode(effective_query)
             if effective_query.get("dry_run", False):
                 request_spec = self._build_request_spec(effective_query, mode=mode, allow_unconnected=True)
+                metadata = {
+                    "mode": "dry_run",
+                    "operation": mode,
+                    "request": self._preview_request(request_spec),
+                }
+                if effective_query.get("profile"):
+                    metadata["profile"] = effective_query["profile"]
                 return self.ok(
                     source,
                     "raw",
                     self._dry_run_records(effective_query, mode, request_spec),
-                    {
-                        "mode": "dry_run",
-                        "operation": mode,
-                        "request": self._preview_request(request_spec),
-                    },
+                    metadata,
                     time.time() - start,
                 )
 
@@ -505,7 +508,14 @@ class ServiceNowConnector(BaseConnector):
             "request_url": self._append_query(request_spec["url"], request_spec.get("params") or {}),
             "record_count": len(records),
         }
-        if isinstance(payload, dict) and payload.get("result") is not None and not isinstance(payload.get("result"), list):
+        if mode == "describe":
+            metadata["table"] = query.get("table") or query.get("object")
+            metadata["field_count"] = len(records)
+            metadata["scope"] = "table_dictionary"
+        elif mode == "tables":
+            metadata["scope"] = "table_catalog"
+            metadata["table_count"] = len(records)
+        elif isinstance(payload, dict) and payload.get("result") is not None and not isinstance(payload.get("result"), list):
             metadata["scope"] = "single"
         return records, metadata
 

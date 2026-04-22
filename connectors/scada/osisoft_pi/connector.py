@@ -155,6 +155,8 @@ class OsisoftPiConnector(BaseConnector):
                     "mode": "dry_run",
                     "operation": effective["operation"],
                     "request": request_preview,
+                    "target_summary": self._target_summary(effective.get("targets", [])),
+                    "scope": self._scope_metadata(),
                 }
                 return self.ok(
                     source,
@@ -186,12 +188,15 @@ class OsisoftPiConnector(BaseConnector):
                     {
                         "operation": "request",
                         "status_code": response.status_code,
+                        "content_type": response.headers.get("Content-Type"),
                         "request": self._public_request_spec(request_spec),
                         "record_count": len(records),
+                        "scope": self._scope_metadata(),
                     },
                     time.time() - start,
                 )
 
+            requested_targets = list(effective.get("targets", []))
             targets, issues = self._resolve_targets(effective)
             if not targets:
                 if issues:
@@ -207,13 +212,20 @@ class OsisoftPiConnector(BaseConnector):
 
             metadata = {
                 "operation": effective["operation"],
-                "requested_targets": len(targets) + len([issue for issue in issues if issue.get("stage") == "resolve"]),
+                "requested_targets": len(requested_targets),
                 "resolved_targets": len(targets),
                 "record_count": len(records),
                 "failed_targets": len({issue.get('target') for issue in issues if issue.get('target')}),
+                "target_summary": self._target_summary(requested_targets),
+                "resolved_target_preview": self._resolved_target_preview(targets),
+                "scope": self._scope_metadata(),
             }
+            if effective["operation"] == "history":
+                metadata["time_window"] = self._history_window_metadata(effective)
             if effective.get("search_mode"):
                 metadata["search_mode"] = effective["search_mode"]
+            if issues:
+                metadata["issues"] = issues
 
             elapsed = time.time() - start
             if issues and records:
@@ -256,7 +268,12 @@ class OsisoftPiConnector(BaseConnector):
                         "dataservers_url": self.client["dataservers_url"],
                         "assetservers_url": self.client["assetservers_url"],
                     }],
-                    {"mode": "dry_run", "auth_mode": self.config.get("auth_mode")},
+                    {
+                        "mode": "dry_run",
+                        "auth_mode": self.config.get("auth_mode"),
+                        "scope": self._scope_metadata(),
+                        "endpoint_checks": self._endpoint_check_plan(),
+                    },
                     time.time() - start,
                 )
 
@@ -268,23 +285,38 @@ class OsisoftPiConnector(BaseConnector):
             dataservers = self._extract_items(dataservers_payload)
 
             assetserver_count = None
+            assetservers: List[Any] = []
+            assetservers_warning: Optional[dict] = None
             try:
                 assetserver_response = self._request_once("GET", self.client["assetservers_url"], allowed_statuses={200}, operation="assetservers_test")
                 assetservers_payload = self._normalize_response(assetserver_response)
-                assetserver_count = len(self._extract_items(assetservers_payload))
+                assetservers = self._extract_items(assetservers_payload)
+                assetserver_count = len(assetservers)
             except Exception as exc:
+                assetservers_warning = self._error_payload(exc)
                 log_event("warning", "osisoft_pi.test.assetservers_skipped", connector=self.connector_id, error=str(exc))
 
+            system_fields = self._scalar_fields(system_payload)
             record = {
                 "test": "connected",
                 "system_url": self.client["system_url"],
                 "dataserver_count": len(dataservers),
                 "assetserver_count": assetserver_count,
+                "system_status": system_fields.get("Status") or system_fields.get("status"),
+                "product_version": system_fields.get("ProductVersion") or system_fields.get("Version"),
             }
             metadata = {
                 "auth_mode": self.config.get("auth_mode"),
-                "pi_web_api_instance": self._scalar_fields(system_payload),
+                "pi_web_api_instance": system_fields,
                 "dataservers_preview": dataservers[:5],
+                "assetservers_preview": assetservers[:5],
+                "endpoint_checks": self._endpoint_check_results(
+                    system_status=system_response.status_code,
+                    dataserver_status=dataserver_response.status_code,
+                    assetserver_ok=assetserver_count is not None,
+                    assetserver_warning=assetservers_warning,
+                ),
+                "scope": self._scope_metadata(),
             }
             return self.ok(source, "raw", [record], metadata, time.time() - start)
         except Exception as exc:
@@ -303,7 +335,15 @@ class OsisoftPiConnector(BaseConnector):
                     "Current values are exposed via streams/streamsets value endpoints; historical series are exposed via recorded endpoints.",
                     "Discovery can enumerate Data Servers, AF Servers, and optionally search/query results, but the real asset/tag landscape still depends on the deployed PI content.",
                 ],
-            }
+            },
+            {
+                "type": "capabilities",
+                "source": source,
+                "operations": ["connect", "test", "read", "discover"],
+                "read_operations": ["current", "history", "request"],
+                "target_kinds": ["pi_point_path", "af_attribute_path", "web_id"],
+                "scope": self._scope_metadata(),
+            },
         ]
         if self.config:
             items.append(
@@ -317,6 +357,7 @@ class OsisoftPiConnector(BaseConnector):
                     "search_url": self.config.get("search_url"),
                     "auth_mode": self.config.get("auth_mode"),
                     "verify_tls": self.config.get("verify_tls"),
+                    "dry_run": self.config.get("dry_run", False),
                 }
             )
         if not self.connected or not self.client:
@@ -344,7 +385,7 @@ class OsisoftPiConnector(BaseConnector):
                 "source": source,
                 "dataservers": dataservers[: int(self.config.get("discover_preview_limit", 25))],
                 "assetservers": assetservers[: int(self.config.get("discover_preview_limit", 25))],
-                "metadata": {"dataserver_count": len(dataservers), "assetserver_count": len(assetservers)},
+                "metadata": {"dataserver_count": len(dataservers), "assetserver_count": len(assetservers), "preview_limit": int(self.config.get("discover_preview_limit", 25))},
             })
 
             query = self.config.get("discover_query")
@@ -363,7 +404,7 @@ class OsisoftPiConnector(BaseConnector):
                     "source": source,
                     "query": query,
                     "results": results[: int(self.config.get("discover_preview_limit", 25))],
-                    "metadata": {"count": len(results)},
+                    "metadata": {"count": len(results), "max_count": int(self.config.get("discover_search_max_count", 25))},
                 })
             return items
         except Exception as exc:
@@ -490,14 +531,27 @@ class OsisoftPiConnector(BaseConnector):
         for item in query.get("targets", []):
             try:
                 if item.get("web_id"):
-                    resolved.append({"web_id": str(item["web_id"]), "target": item.get("target") or item.get("web_id"), "resource_type": item.get("resource_type", "webid")})
+                    resolved.append({
+                        "web_id": str(item["web_id"]),
+                        "target": item.get("target") or item.get("web_id"),
+                        "requested_target": item.get("target") or item.get("web_id"),
+                        "resource_type": item.get("resource_type", "webid"),
+                        "resolution_method": "direct_web_id",
+                    })
                     continue
                 path = str(item.get("path") or "").strip()
                 if not path:
                     raise ConfigError("Target path is empty")
                 resource_type = str(item.get("resource_type") or self._infer_resource_type(path))
                 web_id = self._resolve_path_to_web_id(path, resource_type=resource_type)
-                resolved.append({"web_id": web_id, "path": path, "target": item.get("target") or path, "resource_type": resource_type})
+                resolved.append({
+                    "web_id": web_id,
+                    "path": path,
+                    "target": item.get("target") or path,
+                    "requested_target": item.get("target") or path,
+                    "resource_type": resource_type,
+                    "resolution_method": "path_lookup",
+                })
             except Exception as exc:
                 issues.append({"stage": "resolve", "target": item.get("target") or item.get("path") or item.get("web_id"), "error": self._error_payload(exc)})
         return resolved, issues
@@ -551,7 +605,9 @@ class OsisoftPiConnector(BaseConnector):
             )
             payload = self._normalize_response(response)
             records = self._normalize_streamset_current_records(payload, targets)
-            return records, []
+            returned_ids = {str(record.get("web_id")) for record in records if record.get("web_id")}
+            issues = self._missing_streamset_target_issues(targets, returned_ids, stage="read")
+            return records, issues
         except Exception as exc:
             issues = []
             records = []
@@ -590,7 +646,9 @@ class OsisoftPiConnector(BaseConnector):
             )
             payload = self._normalize_response(response)
             records = self._normalize_streamset_history_records(payload, targets)
-            return records, []
+            returned_ids = {str(record.get("web_id")) for record in records if record.get("web_id")}
+            issues = self._missing_streamset_target_issues(targets, returned_ids, stage="read")
+            return records, issues
         except Exception:
             issues = []
             records = []
@@ -720,6 +778,10 @@ class OsisoftPiConnector(BaseConnector):
             "web_id": payload.get("WebId") or payload.get("WebID") or target.get("web_id"),
             "path": target.get("path") or payload.get("Path") or payload.get("Name") or target.get("target"),
             "name": payload.get("Name"),
+            "target": target.get("target"),
+            "requested_target": target.get("requested_target") or target.get("target"),
+            "resource_type": target.get("resource_type"),
+            "resolution_method": target.get("resolution_method"),
             "timestamp": value_obj.get("Timestamp") or payload.get("Timestamp"),
             "value": value_obj.get("Value"),
             "good": good,
@@ -738,6 +800,10 @@ class OsisoftPiConnector(BaseConnector):
                 "web_id": payload.get("WebId") or payload.get("WebID") or target.get("web_id"),
                 "path": target.get("path") or payload.get("Path") or target.get("target"),
                 "name": payload.get("Name"),
+                "target": target.get("target"),
+                "requested_target": target.get("requested_target") or target.get("target"),
+                "resource_type": target.get("resource_type"),
+                "resolution_method": target.get("resolution_method"),
                 "timestamp": item.get("Timestamp"),
                 "value": item.get("Value"),
                 "good": item.get("Good"),
@@ -934,6 +1000,99 @@ class OsisoftPiConnector(BaseConnector):
         for key, value in headers.items():
             output[key] = "***" if str(key).lower() in sensitive and value else value
         return output
+
+    def _target_summary(self, targets: List[Dict[str, Any]]) -> Dict[str, Any]:
+        summary = {"count": len(targets), "resource_types": {}, "targets_preview": []}
+        for item in targets:
+            resource_type = str(item.get("resource_type") or "unknown")
+            summary["resource_types"][resource_type] = summary["resource_types"].get(resource_type, 0) + 1
+            if len(summary["targets_preview"]) < 10:
+                summary["targets_preview"].append(item.get("target") or item.get("path") or item.get("web_id"))
+        return summary
+
+    def _resolved_target_preview(self, targets: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        preview: List[Dict[str, Any]] = []
+        for target in targets[:10]:
+            preview.append({
+                "target": target.get("target"),
+                "path": target.get("path"),
+                "web_id": target.get("web_id"),
+                "resource_type": target.get("resource_type"),
+                "resolution_method": target.get("resolution_method"),
+            })
+        return preview
+
+    def _history_window_metadata(self, query: Dict[str, Any]) -> Dict[str, Any]:
+        return {
+            "start_time": query.get("start_time") or self._relative_range_label(query),
+            "end_time": query.get("end_time") or "*",
+            "boundary_type": query.get("boundary_type"),
+            "max_count": query.get("max_count"),
+            "include_filtered_values": query.get("include_filtered_values"),
+        }
+
+    def _relative_range_label(self, query: Dict[str, Any]) -> Optional[str]:
+        if query.get("range_hours") not in (None, ""):
+            return f"*-{float(query['range_hours'])}h"
+        if query.get("range_minutes") not in (None, ""):
+            return f"*-{float(query['range_minutes'])}m"
+        if query.get("range_seconds") not in (None, ""):
+            return f"*-{float(query['range_seconds'])}s"
+        return None
+
+    def _missing_streamset_target_issues(self, targets: List[Dict[str, Any]], returned_ids: set[str], *, stage: str) -> List[Dict[str, Any]]:
+        issues: List[Dict[str, Any]] = []
+        for target in targets:
+            web_id = str(target.get("web_id") or "")
+            if web_id and web_id not in returned_ids:
+                issues.append({
+                    "stage": stage,
+                    "target": target.get("target") or target.get("path") or web_id,
+                    "error": {
+                        "code": "read_error",
+                        "message": "PI Web API streamset response omitted one requested target",
+                        "details": {
+                            "web_id": web_id,
+                            "resource_type": target.get("resource_type"),
+                        },
+                    },
+                })
+        return issues
+
+    def _endpoint_check_plan(self) -> List[Dict[str, Any]]:
+        return [
+            {"name": "system", "method": "GET", "url": self.client["system_url"]},
+            {"name": "dataservers", "method": "GET", "url": self.client["dataservers_url"]},
+            {"name": "assetservers", "method": "GET", "url": self.client["assetservers_url"]},
+        ]
+
+    def _endpoint_check_results(
+        self,
+        *,
+        system_status: int,
+        dataserver_status: int,
+        assetserver_ok: bool,
+        assetserver_warning: Optional[dict],
+    ) -> List[Dict[str, Any]]:
+        checks = [
+            {"name": "system", "method": "GET", "url": self.client["system_url"], "status": "ok", "http_status": system_status},
+            {"name": "dataservers", "method": "GET", "url": self.client["dataservers_url"], "status": "ok", "http_status": dataserver_status},
+        ]
+        assetserver_check = {"name": "assetservers", "method": "GET", "url": self.client["assetservers_url"]}
+        if assetserver_ok:
+            assetserver_check.update({"status": "ok", "http_status": 200})
+        else:
+            assetserver_check.update({"status": "warning", "warning": assetserver_warning or {"message": "assetservers check was skipped"}})
+        checks.append(assetserver_check)
+        return checks
+
+    def _scope_metadata(self) -> Dict[str, Any]:
+        return {
+            "integration": "pi_web_api",
+            "product": self._last_source.get("product") or "pi_system",
+            "web_api_path": self.config.get("web_api_path"),
+            "auth_mode": self.config.get("auth_mode"),
+        }
 
     def _coerce_bool(self, value: Any, *, field: str) -> bool:
         if isinstance(value, bool):

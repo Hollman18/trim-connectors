@@ -84,6 +84,27 @@ class RockwellFactoryTalkConnector(OsisoftPiConnector):
             )
         return ok
 
+    def test(self) -> dict:
+        payload = super().test()
+        if payload.get("status") != "ok":
+            return payload
+        metadata = dict(payload.get("data", {}).get("metadata") or {})
+        metadata["scope"] = self._scope_metadata()
+        metadata["factorytalk_scope"] = {
+            "family": self.config.get("factorytalk_family", "historian_se"),
+            "covered_scope": self.config.get("covered_scope", "factorytalk_historian_piwebapi"),
+            "native_portfolio_out_of_scope": ["view", "linx", "assetcentre", "batch", "metrics"],
+        }
+        payload["data"]["metadata"] = metadata
+        records = list(payload.get("data", {}).get("records") or [])
+        if records:
+            record = dict(records[0])
+            record["factorytalk_family"] = self.config.get("factorytalk_family", "historian_se")
+            record["covered_scope"] = self.config.get("covered_scope", "factorytalk_historian_piwebapi")
+            records[0] = record
+            payload["data"]["records"] = records
+        return payload
+
     def discover(self) -> List[dict]:
         source = self._last_source or self.source(
             host=self.config.get("base_url", "unknown"),
@@ -107,6 +128,13 @@ class RockwellFactoryTalkConnector(OsisoftPiConnector):
                     "Current values use streams/streamsets value endpoints, historical values use recorded endpoints, and discovery enumerates historian/data-asset servers when exposed by the web API layer.",
                 ],
             }
+        items.append({
+            "type": "factorytalk_scope",
+            "source": source,
+            "family": self.config.get("factorytalk_family", "historian_se"),
+            "covered_scope": self.config.get("covered_scope", "factorytalk_historian_piwebapi"),
+            "out_of_scope": ["factorytalk_view", "factorytalk_linx_direct", "assetcentre", "batch", "metrics"],
+        })
         return items
 
     def _normalize_family(self, value: str) -> str:
@@ -120,3 +148,13 @@ class RockwellFactoryTalkConnector(OsisoftPiConnector):
         }
         normalized = value.replace("-", "_").replace("/", "_").strip().lower()
         return aliases.get(normalized, normalized)
+
+    def _scope_metadata(self) -> Dict[str, Any]:
+        scope = super()._scope_metadata()
+        scope.update({
+            "integration": "factorytalk_historian_piwebapi",
+            "product": "factorytalk_historian",
+            "family": self.config.get("factorytalk_family", "historian_se"),
+            "covered_scope": self.config.get("covered_scope", "factorytalk_historian_piwebapi"),
+        })
+        return scope

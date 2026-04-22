@@ -27,6 +27,7 @@
     "oauth1_hmac_sha256_signing",
     "profiles",
     "pagination_links_next",
+    "request_preview_metadata",
     "dry_run_request_preview",
     "retry_on_transient_errors",
     "structured_http_error_mapping",

@@ -31,6 +31,7 @@
     "management_ca_file": "Optional CA bundle path for management HTTPS",
     "read_max_messages": 10,
     "auto_ack": true,
+    "requeue_on_nack": true,
     "payload_encoding": "auto | utf8 | json | base64 | hex",
     "discover_max_items": 200,
     "discover_include_bindings": true,

@@ -414,8 +414,8 @@ class OracleEBSConnector(BaseConnector):
             headers.setdefault("Content-Type", "application/json")
         timeout = self._coerce_float(query.get("timeout_seconds", self.timeout_seconds), field="timeout_seconds", minimum=0.001)
         response_mode = str(query.get("response_mode", self.config.get("response_mode", "auto"))).lower()
-        if response_mode not in {"json", "text", "binary", "auto"}:
-            raise ConfigError("response_mode must be one of: auto, json, text, binary")
+        if response_mode not in {"json", "xml", "text", "binary", "auto"}:
+            raise ConfigError("response_mode must be one of: auto, json, xml, text, binary")
         max_pages = self._coerce_int(query.get("max_pages", self.config.get("max_pages", self.DEFAULT_MAX_PAGES)), field="max_pages", minimum=1)
         return {
             "mode": "rest",
@@ -476,10 +476,12 @@ class OracleEBSConnector(BaseConnector):
         pages_fetched = 0
         next_request: Optional[Dict[str, Any]] = dict(request_spec)
         max_pages = int(request_spec.get("max_pages", 1))
+        last_payload_metadata: Dict[str, Any] = {}
 
         while next_request and pages_fetched < max_pages:
             response = self._request_once(next_request)
             payload = self._normalize_rest_response(response, next_request)
+            last_payload_metadata = dict(payload.get("metadata") or {})
             pages_fetched += 1
             records.extend(payload["records"])
             page_summaries.append(
@@ -499,6 +501,7 @@ class OracleEBSConnector(BaseConnector):
             "pages_fetched": pages_fetched,
             "page_summaries": page_summaries,
             "pagination": request_spec.get("pagination", {}),
+            **last_payload_metadata,
         }
         if page_summaries:
             metadata["status_code"] = page_summaries[-1]["status_code"]
@@ -647,8 +650,14 @@ class OracleEBSConnector(BaseConnector):
                 "metadata": metadata,
                 "content_type": content_type,
             }
-        if response_mode == "auto" and not self._looks_like_json(content_type, response.text):
+        if response_mode == "auto":
+            if self._looks_like_json(content_type, response.text):
+                return self._normalize_rest_response(response, {**request_spec, "response_mode": "json"})
+            if self._looks_like_xml(content_type, response.text):
+                return self._normalize_rest_response(response, {**request_spec, "response_mode": "xml"})
             return self._normalize_rest_response(response, {**request_spec, "response_mode": "text"})
+        if response_mode == "xml":
+            return self._normalize_xml_response(response, metadata)
         try:
             body = response.json()
         except Exception as exc:
@@ -690,13 +699,9 @@ class OracleEBSConnector(BaseConnector):
                 "metadata": metadata,
             }
 
-        text = response.text
-        try:
-            root = ET.fromstring(text)
-        except Exception:
-            if response_mode == "auto":
-                return self._normalize_soap_response(response, {**request_spec, "response_mode": "text"})
-            raise ReadError("SOAP response could not be parsed as XML", details={"url": response.url, "content_type": content_type})
+        parsed = self._parse_xml_response(response, metadata, error_label="SOAP response could not be parsed as XML")
+        root = parsed["root"]
+        metadata = parsed["metadata"]
         fault = self._find_soap_fault(root)
         if fault is not None:
             raise ReadError("SOAP Fault returned by remote service", details={"fault": fault, "url": response.url, "status_code": response.status_code})
@@ -710,6 +715,29 @@ class OracleEBSConnector(BaseConnector):
         metadata["soap_root"] = self._strip_ns(root.tag)
         metadata["record_count"] = len(records)
         return {"records": records, "metadata": metadata}
+
+    def _normalize_xml_response(self, response: requests.Response, metadata: Dict[str, Any]) -> Dict[str, Any]:
+        parsed = self._parse_xml_response(response, metadata, error_label="REST XML response could not be parsed")
+        root = parsed["root"]
+        xml_metadata = parsed["metadata"]
+        records: List[dict] = []
+        children = list(root)
+        if children:
+            for child in children:
+                records.append(self._xml_to_value(child))
+        else:
+            records.append(self._xml_to_value(root))
+        xml_metadata["xml_root"] = self._strip_ns(root.tag)
+        xml_metadata["record_count"] = len(records)
+        return {"records": records, "metadata": xml_metadata, "content_type": xml_metadata.get("content_type")}
+
+    def _parse_xml_response(self, response: requests.Response, metadata: Dict[str, Any], *, error_label: str) -> Dict[str, Any]:
+        text = response.text
+        try:
+            root = ET.fromstring(text)
+        except Exception as exc:
+            raise ReadError(error_label, details={"url": response.url, "content_type": metadata.get("content_type")}) from exc
+        return {"root": root, "metadata": dict(metadata)}
 
     def _extract_records(self, body: Any, record_path: Optional[str]) -> List[dict]:
         payload = body
@@ -970,9 +998,15 @@ class OracleEBSConnector(BaseConnector):
         stripped = (text or "").strip()
         return stripped.startswith("{") or stripped.startswith("[")
 
+    def _looks_like_xml(self, content_type: str, text: str) -> bool:
+        if "xml" in content_type:
+            return True
+        stripped = (text or "").lstrip()
+        return stripped.startswith("<?xml") or stripped.startswith("<")
+
     def _response_preview(self, response: requests.Response) -> str:
         content_type = response.headers.get("Content-Type", "")
-        if self._looks_like_json(content_type, response.text) or content_type.startswith("text/") or "xml" in content_type:
+        if self._looks_like_json(content_type, response.text) or self._looks_like_xml(content_type, response.text) or content_type.startswith("text/"):
             return response.text[:1000]
         return (response.content or b"")[:128].hex()
 

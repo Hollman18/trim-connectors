@@ -150,7 +150,21 @@ class TestMqttSparkplugBConnector(unittest.TestCase):
         payload = self.connector.read({"message_types": ["STATE"], "include_state_topic": True, "dry_run": True})
         self.assertEqual(payload["status"], "ok")
         self.assertEqual(payload["data"]["metadata"]["topics"][0]["topic"], "STATE/scada-01")
+        self.assertEqual(payload["data"]["metadata"]["requested_max_messages"], 1)
+        self.assertEqual(payload["data"]["metadata"]["sparkplug_records"], 1)
         self.assertTrue(payload["data"]["records"][0]["sparkplug"]["is_state_topic"])
+
+    def test_test_and_discover_expose_runtime_preflight_details(self):
+        self.connector.connect(self._config(dry_run=True, include_state_topic=True, scada_host_id="scada-01"))
+        test_payload = self.connector.test()
+        self.assertEqual(test_payload["status"], "ok")
+        self.assertEqual(test_payload["data"]["records"][0]["protobuf_decode_mode"], "auto")
+        self.assertEqual(test_payload["data"]["metadata"]["state_topic_prefix"], "STATE")
+
+        discover_payload = self.connector.discover()
+        self.assertEqual(discover_payload[0]["mode"], "dry_run")
+        self.assertTrue(discover_payload[0]["include_state_topic"])
+        self.assertEqual(discover_payload[0]["state_topic_prefix"], "STATE")
 
     def test_discover_live_samples_unique_topics(self):
         self.connector.connect(self._config(dry_run=True))
@@ -166,6 +180,7 @@ class TestMqttSparkplugBConnector(unittest.TestCase):
         payload = self.connector.discover()
         self.assertEqual(payload[0]["mode"], "live")
         self.assertEqual(payload[0]["unique_topics"], 2)
+        self.assertEqual(payload[0]["max_discovered_entities"], 100)
         self.assertEqual(payload[0]["topics"][0]["sparkplug"]["matches_sparkplug"], True)
 
 

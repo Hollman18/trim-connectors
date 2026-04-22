@@ -221,10 +221,60 @@ class TestOsisoftPiConnector(unittest.TestCase):
             items = self.connector.discover()
         servers = [item for item in items if item.get("type") == "servers"]
         search = [item for item in items if item.get("type") == "search"]
+        capabilities = [item for item in items if item.get("type") == "capabilities"]
         self.assertTrue(servers)
         self.assertTrue(search)
+        self.assertTrue(capabilities)
         self.assertEqual(servers[0]["metadata"]["dataserver_count"], 1)
         self.assertEqual(search[0]["metadata"]["count"], 1)
+        self.assertEqual(capabilities[0]["scope"]["integration"], "pi_web_api")
+
+    def test_read_history_streamset_missing_target_returns_partial(self):
+        fake_session = FakeSession(responses=[])
+        with patch("connectors.scada.osisoft_pi.connector.requests.Session", return_value=fake_session):
+            self.assertTrue(self.connector.connect({"base_url": "https://pi.local", "dry_run": True}))
+            self.connector.config["dry_run"] = False
+            with patch.object(self.connector, "_resolve_targets", return_value=(
+                [
+                    {"web_id": "P0A", "path": "\\\\PISRV01\\sinusoid_a", "target": "\\\\PISRV01\\sinusoid_a", "requested_target": "\\\\PISRV01\\sinusoid_a", "resource_type": "point", "resolution_method": "path_lookup"},
+                    {"web_id": "P0B", "path": "\\\\PISRV01\\sinusoid_b", "target": "\\\\PISRV01\\sinusoid_b", "requested_target": "\\\\PISRV01\\sinusoid_b", "resource_type": "point", "resolution_method": "path_lookup"},
+                ],
+                []
+            )):
+                fake_session.responses = [
+                    FakeResponse(status_code=200, json_data={
+                        "Items": [
+                            {
+                                "WebId": "P0A",
+                                "Name": "sinusoid_a",
+                                "Items": [
+                                    {"Timestamp": "2026-04-19T00:00:00Z", "Value": 10.0, "Good": True},
+                                ],
+                            },
+                        ]
+                    }, url="https://pi.local/piwebapi/streamsets/recorded")
+                ]
+                payload = self.connector.read({"operation": "history", "paths": ["a", "b"], "range_hours": 1})
+        self.assertEqual(payload["status"], "partial")
+        self.assertEqual(payload["data"]["metadata"]["failed_targets"], 1)
+        self.assertEqual(payload["data"]["records"][0]["resource_type"], "point")
+        self.assertEqual(payload["data"]["records"][0]["resolution_method"], "path_lookup")
+        validate_payload(payload)
+
+    def test_test_live_includes_endpoint_checks_metadata(self):
+        fake_session = FakeSession(responses=[
+            FakeResponse(status_code=200, json_data={"ProductVersion": "2023", "Status": "Healthy"}, url="https://pi.local/piwebapi/system"),
+            FakeResponse(status_code=200, json_data={"Items": []}, url="https://pi.local/piwebapi/dataservers"),
+            FakeResponse(status_code=200, json_data={"Items": []}, url="https://pi.local/piwebapi/assetservers"),
+        ])
+        with patch("connectors.scada.osisoft_pi.connector.requests.Session", return_value=fake_session):
+            self.assertTrue(self.connector.connect({"base_url": "https://pi.local", "dry_run": True}))
+            self.connector.config["dry_run"] = False
+            payload = self.connector.test()
+        self.assertEqual(payload["status"], "ok")
+        self.assertEqual(len(payload["data"]["metadata"]["endpoint_checks"]), 3)
+        self.assertEqual(payload["data"]["metadata"]["scope"]["integration"], "pi_web_api")
+        validate_payload(payload)
 
 
 if __name__ == "__main__":

@@ -107,6 +107,15 @@ class TestRockwellFactoryTalkConnector(unittest.TestCase):
         self.assertEqual(items[0]["integration"], "factorytalk_historian_piwebapi")
         self.assertEqual(items[0]["source"]["vendor"], "rockwell_automation")
         self.assertIn("FactoryTalk Historian SE", items[0]["relation"][0])
+        self.assertEqual(items[1]["type"], "factorytalk_scope")
+
+    def test_test_dry_run_includes_factorytalk_scope(self):
+        self.assertTrue(self.connector.connect({"host": "factorytalk.local", "factorytalk_family": "historian_se", "dry_run": True}))
+        payload = self.connector.test()
+        self.assertEqual(payload["status"], "ok")
+        self.assertEqual(payload["data"]["metadata"]["scope"]["integration"], "factorytalk_historian_piwebapi")
+        self.assertEqual(payload["data"]["records"][0]["factorytalk_family"], "historian_se")
+        validate_payload(payload)
 
 
 if __name__ == "__main__":

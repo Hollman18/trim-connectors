@@ -435,8 +435,12 @@ class IEC104Connector(BaseConnector):
                     {
                         "mode": "dry_run",
                         "request_count": len(requests),
+                        "record_count": len(records),
                         "profile": effective.get("profile"),
                         "common_address": self.config.get("common_address"),
+                        "session": self._session_summary(),
+                        "addressing": self._query_trace(requests),
+                        "preflight_summary": self._preflight_summary(),
                     },
                     time.time() - start,
                 )
@@ -457,11 +461,15 @@ class IEC104Connector(BaseConnector):
 
             metadata = {
                 "request_count": len(requests),
+                "record_count": len(records),
                 "successful_reads": len(records),
                 "failed_reads": len(issues),
                 "profile": effective.get("profile"),
                 "common_address": self.config.get("common_address"),
                 "originator_address": self.config.get("originator_address"),
+                "session": self._session_summary(),
+                "addressing": self._query_trace(requests),
+                "preflight_summary": self._preflight_summary(),
             }
             elapsed = time.time() - start
             if records and issues:
@@ -503,7 +511,7 @@ class IEC104Connector(BaseConnector):
                         "port": self.config.get("port"),
                         "common_address": self.config.get("common_address"),
                     }],
-                    {"mode": "dry_run", "profiles": sorted(self.config.get("profiles", {}).keys())},
+                    {"mode": "dry_run", "profiles": sorted(self.config.get("profiles", {}).keys()), "session": self._session_summary(), "preflight_summary": self._preflight_summary()},
                     time.time() - start,
                 )
             self._ensure_connected()
@@ -518,7 +526,7 @@ class IEC104Connector(BaseConnector):
                     "common_address": self.config.get("common_address"),
                     "health": health.get("status", "ok"),
                 }],
-                {"protocol": "iec104", "health": health},
+                {"protocol": "iec104", "health": health, "session": self._session_summary(), "preflight_summary": self._preflight_summary()},
                 time.time() - start,
             )
         except Exception as exc:
@@ -560,6 +568,26 @@ class IEC104Connector(BaseConnector):
             "note": "Profiles are the realistic way to package known station/IOA/type maps for repeatable IEC 104 reads.",
         })
         items.append({
+            "type": "session_semantics",
+            "source": source,
+            "transport": "tcp",
+            "addressing": {
+                "common_address": self.config.get("common_address") if self.config else 1,
+                "originator_address": self.config.get("originator_address") if self.config else 0,
+                "point_identity": ["common_address", "io_address", "asdu_type"],
+            },
+            "read_semantics": [
+                "Known station/common address plus IOA and ASDU type are required for deterministic reads.",
+                "Interrogation options act as bounded freshness helpers, not generic auto-discovery of unknown stations.",
+                "Dry-run validates ASDU/address semantics but does not prove RTU interoperability or timing behavior.",
+            ],
+        })
+        items.append({
+            "type": "preflight_summary",
+            "source": source,
+            **self._preflight_summary(),
+        })
+        items.append({
             "type": "limitations",
             "automatic_unknown_ioa_discovery": False,
             "write_commands": False,
@@ -574,6 +602,38 @@ class IEC104Connector(BaseConnector):
                 ],
             })
         return items
+
+
+    def _session_summary(self) -> Dict[str, Any]:
+        return {
+            "target": self.config.get("host"),
+            "port": self.config.get("port"),
+            "common_address": self.config.get("common_address"),
+            "originator_address": self.config.get("originator_address"),
+            "init_mode": self.config.get("init_mode"),
+            "interrogation_on_connect": bool(self.config.get("interrogation_on_connect", False)),
+            "counter_interrogation_on_connect": bool(self.config.get("counter_interrogation_on_connect", False)),
+            "connected": bool(self.connected),
+            "dry_run": bool(self.config.get("dry_run", False)),
+        }
+
+    def _preflight_summary(self) -> Dict[str, Any]:
+        return {
+            "mode": "config_only" if not self.connected or self.config.get("dry_run") else "runtime_open",
+            "dependency_runtime": "c104/lib60870 runtime required for live sessions",
+            "dependency_available": hasattr(self.client, "read_points") if self.client and not isinstance(self.client, dict) else bool(self.config.get("dry_run")),
+            "addressing_ready": bool(self.config.get("common_address") is not None),
+            "known_profiles": sorted(self.config.get("profiles", {}).keys()),
+        }
+
+    def _query_trace(self, requests: List[Dict[str, Any]]) -> Dict[str, Any]:
+        return {
+            "request_count": len(requests),
+            "io_addresses": [int(item["io_address"]) for item in requests],
+            "asdu_types": sorted({str(item["asdu_type"]) for item in requests}),
+            "report_ms_values": sorted({int(item.get("report_ms", 0)) for item in requests}),
+            "named_points": [item["name"] for item in requests],
+        }
 
     def _build_client(self, config: Dict[str, Any]):
         factory = self.client_factory or IEC104LiveClient

@@ -76,6 +76,10 @@ class TestDLMSCosemConnector(unittest.TestCase):
         self.assertEqual(record["obis"], "1.0.1.8.0.255")
         self.assertEqual(record["engineering_unit"], "kWh")
         self.assertEqual(record["quality"], "simulated")
+        metadata = payload["data"]["metadata"]
+        self.assertIn("addressing", metadata)
+        self.assertIn("session", metadata)
+        self.assertIn("preflight_summary", metadata)
 
     def test_read_multiple_points_dry_run(self):
         payload = self.connector.read({
@@ -192,6 +196,8 @@ class TestDLMSCosemConnector(unittest.TestCase):
         self.assertEqual(items[0]["type"], "notes")
         notes = " ".join(items[0]["relation"]).lower()
         self.assertIn("association view", notes)
+        self.assertTrue(any(item["type"] == "session_semantics" for item in items))
+        self.assertTrue(any(item["type"] == "preflight_summary" for item in items))
         association = [item for item in items if item["type"] == "association_view"]
         self.assertEqual(len(association), 1)
         self.assertEqual(association[0]["items"][0]["obis"], "1.0.1.8.0.255")

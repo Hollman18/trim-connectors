@@ -44,7 +44,9 @@
   ],
   "allow_raw_command": true,
   "allow_dangerous_do": false,
+  "allow_multiline_commands": false,
   "strip_wrapping_quotes": true,
+  "profiles": {},
   "command_prefix": "! U1",
   "command_terminator": "\\r\\n"
 }

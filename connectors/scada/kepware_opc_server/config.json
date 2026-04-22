@@ -34,6 +34,7 @@
     ],
     "browse_max_depth": 2,
     "browse_max_children": 50,
+    "discover_max_nodes": 200,
     "profiles": {
       "line_1": {
         "domain": "production",
@@ -51,6 +52,7 @@
     "Kepware KEPServerEX is consumed through its OPC UA server endpoint for this connector.",
     "Default Kepware OPC UA port is commonly 49320.",
     "Anonymous sessions may be disabled on hardened Kepware deployments; use username/password when required.",
-    "If security_mode/security_policy are enabled, client certificate and private key are required."
+    "If security_mode/security_policy are enabled, client certificate and private key are required.",
+    "Discovery is intentionally bounded by browse depth, children-per-level and discover_max_nodes to keep previews runtime-safe."
   ]
 }

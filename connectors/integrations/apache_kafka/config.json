@@ -23,7 +23,13 @@
     "read_timeout_seconds": 20,
     "poll_timeout_seconds": 1,
     "discover_max_topics": 100,
+    "discover_max_brokers": 100,
+    "discover_include_partitions": true,
+    "discover_include_brokers": true,
     "include_internal_topics": false,
+    "enable_consumer": true,
+    "data_encoding": "auto | utf8 | base64 | hex",
+    "test_partition_sample_limit": 3,
     "dry_run": false
   }
 }

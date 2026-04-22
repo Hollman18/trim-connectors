@@ -174,6 +174,8 @@ class TestCanaryHistorianConnector(unittest.TestCase):
             payload = self.connector.read({"operation": "current", "path": "{Diagnostics}", "search": "Sys.Memory", "max_size": 10})
         self.assertEqual(payload["status"], "ok")
         self.assertEqual(len(payload["data"]["records"]), 2)
+        self.assertTrue(payload["data"]["metadata"]["tag_resolution"]["browse_assisted"])
+        self.assertEqual(payload["data"]["metadata"]["resolved_tags"], ["TagA", "TagB"])
         validate_payload(payload)
 
     def test_read_returns_partial_when_api_errors_and_data_coexist(self):

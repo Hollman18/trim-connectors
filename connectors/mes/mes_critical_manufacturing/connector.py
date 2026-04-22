@@ -129,6 +129,8 @@ class MesCriticalManufacturingConnector(BaseConnector):
                 headers=self._sanitize_headers(session.headers),
             )
             self.connected = True
+            if normalized.get("preflight_on_connect"):
+                self._run_connect_preflight(normalized)
             return True
         except Exception as exc:
             log_event(
@@ -254,27 +256,40 @@ class MesCriticalManufacturingConnector(BaseConnector):
                     "available_profiles": profiles,
                     "source": source,
                 })
+            if self.config:
+                items.append({
+                    "type": "configuration",
+                    "source": source,
+                    "default_root": self.config.get("default_root"),
+                    "odata_base_path": self.config.get("odata_base_path"),
+                    "token_url": self.config.get("token_url"),
+                    "preflight_on_connect": self.config.get("preflight_on_connect"),
+                    "preflight_operation": self.config.get("preflight_operation"),
+                })
             if not self.connected or not self.client:
                 return items
 
             for root in self.client.get("discover_roots", [])[: int(self.config.get("discover_root_limit", 6))]:
-                service_spec = self._build_request_spec({
-                    "operation": "service_document",
-                    "root": root,
-                    "response_mode": "json",
-                })
-                service_response = self._request_once(service_spec)
-                service_payload = self._normalize_response(service_response, service_spec)
-                items.append(self._discover_service_document_item(root, service_response, service_payload, source))
-                if self._coerce_bool(self.config.get("discover_include_metadata", True), field="discover_include_metadata"):
-                    metadata_spec = self._build_request_spec({
-                        "operation": "metadata",
+                try:
+                    service_spec = self._build_request_spec({
+                        "operation": "service_document",
                         "root": root,
-                        "response_mode": "text",
+                        "response_mode": "json",
                     })
-                    metadata_response = self._request_once(metadata_spec)
-                    metadata_payload = self._normalize_response(metadata_response, metadata_spec)
-                    items.append(self._discover_metadata_item(root, metadata_response, metadata_payload, source))
+                    service_response = self._request_once(service_spec)
+                    service_payload = self._normalize_response(service_response, service_spec)
+                    items.append(self._discover_service_document_item(root, service_response, service_payload, source))
+                    if self._coerce_bool(self.config.get("discover_include_metadata", True), field="discover_include_metadata"):
+                        metadata_spec = self._build_request_spec({
+                            "operation": "metadata",
+                            "root": root,
+                            "response_mode": "text",
+                        })
+                        metadata_response = self._request_once(metadata_spec)
+                        metadata_payload = self._normalize_response(metadata_response, metadata_spec)
+                        items.append(self._discover_metadata_item(root, metadata_response, metadata_payload, source))
+                except Exception as exc:
+                    items.append(self._discover_error_item(root, exc, source))
             return items
         except Exception as exc:
             raise DiscoverError(str(exc), details=self._error_payload(exc))
@@ -306,6 +321,12 @@ class MesCriticalManufacturingConnector(BaseConnector):
         normalized["max_pages"] = self._coerce_int(normalized.get("max_pages", self.DEFAULT_MAX_PAGES), field="max_pages", minimum=1)
         normalized["discover_root_limit"] = self._coerce_int(normalized.get("discover_root_limit", len(self.DEFAULT_DISCOVER_ROOTS)), field="discover_root_limit", minimum=1)
         normalized["discover_include_metadata"] = self._coerce_bool(normalized.get("discover_include_metadata", True), field="discover_include_metadata")
+        normalized["connect_timeout_seconds"] = self._coerce_float(normalized.get("connect_timeout_seconds", normalized["timeout_seconds"]), field="connect_timeout_seconds", minimum=0.001)
+        normalized["preflight_on_connect"] = self._coerce_bool(normalized.get("preflight_on_connect", True), field="preflight_on_connect")
+        normalized["preflight_operation"] = str(normalized.get("preflight_operation") or "service_document").strip().lower()
+        if normalized["preflight_operation"] not in {"service_document", "metadata", "request"}:
+            raise ConfigError("preflight_operation must be one of: service_document, metadata, request")
+        normalized["preflight_response_mode"] = str(normalized.get("preflight_response_mode") or ("text" if normalized["preflight_operation"] == "metadata" else "json")).strip().lower()
         normalized["security_portal_timeout_seconds"] = self._coerce_float(normalized.get("security_portal_timeout_seconds", normalized["timeout_seconds"]), field="security_portal_timeout_seconds", minimum=0.001)
         normalized["odata_query_via_post"] = self._coerce_bool(normalized.get("odata_query_via_post", False), field="odata_query_via_post")
         normalized["token_url"] = self._build_token_url(normalized)
@@ -438,6 +459,9 @@ class MesCriticalManufacturingConnector(BaseConnector):
         params = self._merged_params(query)
         return {
             "mode": "service_document",
+            "operation": "service_document",
+            "root": root,
+            "resource_path": self._service_document_path(root),
             "method": "GET",
             "url": self._build_url(self._service_document_path(root)),
             "params": params,
@@ -460,6 +484,9 @@ class MesCriticalManufacturingConnector(BaseConnector):
         params = self._merged_params(query)
         return {
             "mode": "metadata",
+            "operation": "metadata",
+            "root": root,
+            "resource_path": self._metadata_path(root),
             "method": "GET",
             "url": self._build_url(self._metadata_path(root)),
             "params": params,
@@ -502,6 +529,10 @@ class MesCriticalManufacturingConnector(BaseConnector):
             raise ConfigError("response_mode must be one of: auto, json, text, binary")
         return {
             "mode": "dataset",
+            "operation": "dataset",
+            "root": root,
+            "dataset": str(dataset),
+            "resource_path": self._dataset_path(root, str(dataset)),
             "method": method,
             "url": self._build_url(self._dataset_path(root, str(dataset))),
             "params": params,
@@ -528,6 +559,8 @@ class MesCriticalManufacturingConnector(BaseConnector):
             raise ConfigError("response_mode must be one of: auto, json, text, binary")
         return {
             "mode": "request",
+            "operation": "request",
+            "resource_path": path,
             "method": str(query.get("method") or ("GET" if query.get("body") in (None, "") else "POST")).upper(),
             "url": self._build_url(path) if not path.startswith(("http://", "https://")) else path,
             "params": params,
@@ -567,8 +600,12 @@ class MesCriticalManufacturingConnector(BaseConnector):
 
         metadata = {
             "mode": request_spec["mode"],
+            "operation": request_spec.get("operation", request_spec["mode"]),
             "method": request_spec["method"],
             "url": request_spec["url"],
+            "resource_path": request_spec.get("resource_path"),
+            "root": request_spec.get("root"),
+            "dataset": request_spec.get("dataset"),
             "pages_fetched": pages_fetched,
             "page_summaries": page_summaries,
         }
@@ -771,6 +808,38 @@ class MesCriticalManufacturingConnector(BaseConnector):
             "entities_preview": entity_names[:50],
             "source": source,
         }
+
+    def _discover_error_item(self, root: str, exc: Exception, source: Dict[str, Any]) -> Dict[str, Any]:
+        error_payload = self._error_payload(exc)
+        return {
+            "type": "root_error",
+            "root": root,
+            "source": source,
+            "error": error_payload,
+        }
+
+    def _run_connect_preflight(self, config: Dict[str, Any]) -> None:
+        request_spec = self._build_preflight_request_spec(config)
+        response = self._request_once(request_spec)
+        self._normalize_response(response, request_spec)
+
+    def _build_preflight_request_spec(self, config: Dict[str, Any]) -> Dict[str, Any]:
+        operation = str(config.get("preflight_operation") or "service_document")
+        if operation == "request":
+            path = config.get("preflight_path") or self._service_document_path(config.get("default_root") or self.DEFAULT_ROOT)
+            return self._build_request_spec({
+                "operation": "request",
+                "path": path,
+                "method": config.get("preflight_method", "GET"),
+                "response_mode": config.get("preflight_response_mode", "json"),
+                "timeout_seconds": config.get("connect_timeout_seconds", config.get("timeout_seconds", self.timeout_seconds)),
+            })
+        return self._build_request_spec({
+            "operation": operation,
+            "root": config.get("preflight_root") or config.get("default_root") or self.DEFAULT_ROOT,
+            "response_mode": config.get("preflight_response_mode", "text" if operation == "metadata" else "json"),
+            "timeout_seconds": config.get("connect_timeout_seconds", config.get("timeout_seconds", self.timeout_seconds)),
+        })
 
     def _resolve_operation(self, query: Dict[str, Any]) -> str:
         explicit = str(query.get("operation") or query.get("mode") or "").strip().lower()

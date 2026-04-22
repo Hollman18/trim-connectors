@@ -7,19 +7,38 @@
     "user",
     "password"
   ],
-  "optional_fields": {
+  "optional_fields": [
+    "port",
+    "connect_timeout",
+    "communication_timeout",
+    "encrypt",
+    "ssl_validate_certificate",
+    "ssl_trust_store",
+    "ssl_hostname_in_certificate",
+    "current_schema",
+    "discover_schemas",
+    "autocommit",
+    "readonly",
+    "discover_limit",
+    "reconnect",
+    "dry_run"
+  ],
+  "defaults": {
     "port": 39015,
     "connect_timeout": 10,
     "communication_timeout": 30,
     "encrypt": false,
     "ssl_validate_certificate": false,
-    "ssl_trust_store": "/etc/ssl/certs/hana-ca.pem",
-    "ssl_hostname_in_certificate": "hana.example.internal",
-    "current_schema": "PLANT",
     "autocommit": false,
     "readonly": true,
     "discover_limit": 100,
     "reconnect": true,
     "dry_run": false
-  }
+  },
+  "notes": [
+    "Uses hdbcli from SAP HANA Client.",
+    "Boolean-like config values are normalized explicitly; use true/false style values rather than relying on language truthiness.",
+    "Use current_schema for session default schema and discover_schemas to narrow SYS catalog discovery when permissions are scoped.",
+    "Read path is intentionally read-only and rejects multi-statement, mutating, locking, or imperative SQL patterns."
+  ]
 }

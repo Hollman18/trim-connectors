@@ -23,14 +23,17 @@ class EtherNetIPConnector(BaseConnector):
     DEFAULT_TAG_DISCOVER_LIMIT = 50
     DEFAULT_MAX_READ_TAGS = 32
     SUPPORTED_PYCOMM3_PYTHON_MAX = (3, 10)
+    SUPPORTED_DOMAINS = {"raw", "production", "maintenance", "energy", "quality"}
 
     def __init__(self) -> None:
         super().__init__()
         self.connection_path: str | None = None
         self._last_config: Dict[str, Any] = {}
+        self._config: Dict[str, Any] = {}
         self._driver_version: str | None = None
         self._runtime_warning: Dict[str, Any] | None = None
         self._last_connect_error: Dict[str, Any] | None = None
+        self._preflight_summary: Dict[str, Any] | None = None
 
     def _load_pycomm3(self):
         try:
@@ -76,6 +79,12 @@ class EtherNetIPConnector(BaseConnector):
             if normalized in {"false", "0", "no", "n", "off"}:
                 return False
         raise ConfigError(f"{field} must be a boolean")
+
+    def _normalize_domain(self, value: Any, *, default: str = "raw") -> str:
+        domain = str(value or default).strip().lower()
+        if domain not in self.SUPPORTED_DOMAINS:
+            raise ConfigError("domain must be one of: raw, production, maintenance, energy, quality")
+        return domain
 
     def _validate_runtime(self) -> Dict[str, Any] | None:
         current = sys.version_info[:3]
@@ -144,7 +153,7 @@ class EtherNetIPConnector(BaseConnector):
     def _maturity_assessment(self) -> Dict[str, Any]:
         evidence = [
             "implemented connector with structured connect/test/read/discover flows",
-            "local unit tests covering dry-run, validation, partial reads, reconnect, dependency failure, and discover caveats",
+            "local unit tests covering dry-run, validation, partial reads, reconnect, dependency failure, discover caveats, and runtime-facing metadata",
             "schema validation passes locally",
             "dry-run connector execution passes locally",
         ]
@@ -154,7 +163,7 @@ class EtherNetIPConnector(BaseConnector):
             "runtime validation on an officially supported pycomm3 Python version when host runs newer Python",
         ]
         assessment: Dict[str, Any] = {
-            "status": "implemented-v2",
+            "status": "implemented-v2-hardened",
             "evidence_level": "local-only",
             "ready_for_lab_claim": False,
             "ready_for_field_claim": False,
@@ -167,7 +176,7 @@ class EtherNetIPConnector(BaseConnector):
             "evidence": evidence,
             "missing_evidence": missing,
             "summary": (
-                "Local hardening is strong enough for implemented-v2, but not enough for lab-tested because the dependency stack remains guarded and no real PLC validation evidence exists"
+                "Local hardening is strong enough for implemented-v2-hardened, but not enough for lab-tested because the dependency stack remains guarded and no real PLC validation evidence exists"
             ),
         }
         if self._runtime_warning:
@@ -228,6 +237,7 @@ class EtherNetIPConnector(BaseConnector):
             normalized["host"] = host
         if path:
             normalized["path"] = path
+        normalized["vendor"] = str(config.get("vendor") or "rockwell").strip() or "rockwell"
         normalized["timeout_seconds"] = timeout_seconds
         normalized["port"] = port
         normalized["max_read_tags"] = max_read_tags
@@ -238,9 +248,14 @@ class EtherNetIPConnector(BaseConnector):
         for field in ("init_tags", "init_program_tags", "dry_run"):
             if field in normalized:
                 normalized[field] = self._coerce_bool(normalized[field], field=field)
+        normalized.setdefault("init_tags", True)
+        normalized.setdefault("init_program_tags", True)
+        normalized.setdefault("dry_run", False)
 
         if "tag_namespace_filter" in normalized:
             normalized["tag_namespace_filter"] = str(normalized.get("tag_namespace_filter") or "")
+        else:
+            normalized["tag_namespace_filter"] = ""
 
         return normalized
 
@@ -305,6 +320,7 @@ class EtherNetIPConnector(BaseConnector):
             code = "connect_failed"
         elif "socket" in lower or "broken pipe" in lower or "connection reset" in lower:
             code = "connect_failed"
+        details.update(getattr(exc, "details", None) or {})
         return code, details
 
     def _extract_plc_info(self) -> Dict[str, Any]:
@@ -321,6 +337,47 @@ class EtherNetIPConnector(BaseConnector):
             "revision": revision,
         }
 
+    def _build_preflight_summary(self, *, mode: str) -> Dict[str, Any]:
+        config = self._config or self._last_config or {}
+        host = str(config.get("host") or self._extract_host_from_path(self.connection_path or "")).strip() or "unknown"
+        summary: Dict[str, Any] = {
+            "mode": mode,
+            "executed": True,
+            "host": host,
+            "port": self._coerce_int(config.get("port"), field="port", default=self.DEFAULT_PORT, minimum=1, maximum=65535),
+            "connection_path": self.connection_path or str(config.get("path") or "").strip() or None,
+            "transport": "tcp/44818",
+            "route_kind": "explicit_path" if config.get("path") else "host_slot",
+            "slot": config.get("slot"),
+            "init_tags": bool(config.get("init_tags", True)),
+            "init_program_tags": bool(config.get("init_program_tags", True)),
+            "tag_namespace_filter": str(config.get("tag_namespace_filter") or ""),
+            "max_read_tags": self._coerce_int(config.get("max_read_tags"), field="max_read_tags", default=self.DEFAULT_MAX_READ_TAGS, minimum=1, maximum=256),
+            "driver": "pycomm3",
+            "driver_version": self._driver_version,
+            "runtime_warning": self._runtime_warning,
+            "stack_status": "guarded",
+            "dry_run": bool(config.get("dry_run", False)),
+            "connected": bool(self.connected),
+            "tag_catalog_loaded": False,
+            "tag_count": 0,
+            "notes": [
+                "Preflight is runtime-facing/advisory, not field certification.",
+                "Real behaviour still depends on PLC family, firmware, route and permissions.",
+            ],
+        }
+        if self.client is not None:
+            tags = getattr(self.client, "tags", {}) or {}
+            summary["tag_catalog_loaded"] = bool(tags)
+            summary["tag_count"] = len(tags)
+            info = self._extract_plc_info()
+            for key in ("product_name", "product_type", "vendor", "serial", "name", "keyswitch", "revision"):
+                if info.get(key) is not None:
+                    summary[key] = info[key]
+        if self._last_connect_error:
+            summary["last_connect_error"] = dict(self._last_connect_error)
+        return summary
+
     def _normalize_tag_result(self, result: Any) -> tuple[List[dict], List[dict]]:
         results = result if isinstance(result, list) else [result]
         records: List[dict] = []
@@ -328,13 +385,16 @@ class EtherNetIPConnector(BaseConnector):
         for item in results:
             if item is None:
                 record = {
+                    "name": None,
                     "tag": None,
+                    "requested_tag": None,
                     "value": None,
                     "type": None,
+                    "quality": "bad",
                     "ok": False,
                     "error": "empty response from driver",
                 }
-                errors.append({"tag": None, "message": record["error"]})
+                errors.append({"tag": None, "message": record["error"], "code": "empty_response"})
                 records.append(record)
                 continue
 
@@ -344,17 +404,21 @@ class EtherNetIPConnector(BaseConnector):
             error = getattr(item, "error", None)
             ok = error is None and value is not None
             record = {
+                "name": tag_name,
                 "tag": tag_name,
+                "requested_tag": tag_name,
                 "value": value,
                 "type": data_type,
+                "quality": "good" if ok else "bad",
                 "ok": ok,
             }
             if error:
+                error_code, _details = self._normalize_exception(Exception(str(error)), fallback_code="tag_read_error")
                 record["error"] = error
-                errors.append({"tag": tag_name, "message": error})
+                errors.append({"tag": tag_name, "message": error, "code": error_code})
             elif value is None:
                 record["error"] = "tag returned no value"
-                errors.append({"tag": tag_name, "message": record["error"]})
+                errors.append({"tag": tag_name, "message": record["error"], "code": "empty_value"})
             records.append(record)
         return records, errors
 
@@ -370,8 +434,17 @@ class EtherNetIPConnector(BaseConnector):
         else:
             raise ConfigError("tags must be a string or list of strings")
 
+        tags = [tag for tag in tags if tag]
         if not tags:
             raise ConfigError("At least one tag must be provided")
+
+        unique_tags: List[str] = []
+        seen: set[str] = set()
+        for tag in tags:
+            if tag in seen:
+                continue
+            seen.add(tag)
+            unique_tags.append(tag)
 
         max_read_tags = self._coerce_int(
             self._last_config.get("max_read_tags"),
@@ -380,14 +453,16 @@ class EtherNetIPConnector(BaseConnector):
             minimum=1,
             maximum=256,
         )
-        if len(tags) > max_read_tags:
+        if len(unique_tags) > max_read_tags:
             raise ConfigError(f"Too many tags requested; max_read_tags={max_read_tags}")
-        return tags
+        return unique_tags
 
-    def _metadata_base(self, tags: List[str] | None = None) -> Dict[str, Any]:
+    def _metadata_base(self, tags: List[str] | None = None, *, domain: str = "raw") -> Dict[str, Any]:
         metadata: Dict[str, Any] = {
+            "domain": domain,
             "connection_path": self.connection_path,
             "driver_version": self._driver_version,
+            "preflight_summary": self._preflight_summary or self._build_preflight_summary(mode="dry_run" if self._config.get("dry_run") else "live"),
             "stack_risk": self._stack_risk_metadata(),
             "library_alternatives": self._alternative_assessment(),
             "maturity": self._maturity_assessment(),
@@ -396,6 +471,7 @@ class EtherNetIPConnector(BaseConnector):
             metadata.update({
                 "requested_tags": tags,
                 "tag_count": len(tags),
+                "read_mode": "single" if len(tags) == 1 else "multi",
             })
         if self._runtime_warning:
             metadata["runtime_warning"] = self._runtime_warning
@@ -404,7 +480,7 @@ class EtherNetIPConnector(BaseConnector):
     def _classify_item_errors(self, item_errors: List[dict]) -> str:
         if not item_errors:
             return "read_error"
-        codes = {self._normalize_exception(Exception(str(item.get("message") or "")), fallback_code="read_error")[0] for item in item_errors}
+        codes = {str(item.get("code") or self._normalize_exception(Exception(str(item.get("message") or "")), fallback_code="read_error")[0]) for item in item_errors}
         if len(codes) == 1:
             return next(iter(codes))
         if "timeout" in codes:
@@ -428,6 +504,20 @@ class EtherNetIPConnector(BaseConnector):
                 raise exc
             return self.with_retry(lambda: self.client.read(*tags))
 
+    def _supported_query_summary(self) -> Dict[str, Any]:
+        return {
+            "fields": ["tag", "tags", "domain", "dry_run"],
+            "tag_forms": [
+                "MyTag",
+                "MyTimer.ACC",
+                "Program:MainProgram.Counter",
+            ],
+            "notes": [
+                "Use tag for a single read or tags for a bounded multi-tag read.",
+                "No write/browse claim is made here; discover reflects cached controller tag catalog only when available.",
+            ],
+        }
+
     def connect(self, config: dict) -> bool:
         try:
             pre_resolved = dict(config)
@@ -441,12 +531,14 @@ class EtherNetIPConnector(BaseConnector):
             self.connection_path = self._build_connection_path(config)
             self._runtime_warning = self._validate_runtime()
             self._last_config = dict(config)
+            self._config = dict(config)
             self._last_connect_error = None
             self._source_from_config(config)
 
             if config.get("dry_run", False):
                 self.client = None
                 self.connected = True
+                self._preflight_summary = self._build_preflight_summary(mode="dry_run")
                 return True
 
             pycomm3 = self._load_pycomm3()
@@ -467,6 +559,7 @@ class EtherNetIPConnector(BaseConnector):
             self.client = client
             self.connected = True
             self._source_from_config(config)
+            self._preflight_summary = self._build_preflight_summary(mode="live")
             return True
         except Exception as exc:
             logger.warning("EtherNet/IP connect failed: %s", exc)
@@ -478,6 +571,7 @@ class EtherNetIPConnector(BaseConnector):
             }
             self.connected = False
             self.client = None
+            self._preflight_summary = self._build_preflight_summary(mode="live" if not config.get("dry_run", False) else "dry_run")
             return False
 
     def read(self, query: dict) -> dict:
@@ -485,14 +579,33 @@ class EtherNetIPConnector(BaseConnector):
         source = self._last_source or self.source(vendor="rockwell")
         try:
             tags = self._normalize_tags(query)
-            metadata = self._metadata_base(tags)
+            domain = self._normalize_domain(query.get("domain"), default="raw")
+            metadata = self._metadata_base(tags, domain=domain)
 
             if query.get("dry_run", False):
-                records = [{"tag": tag_name, "value": index + 1, "type": "DINT", "ok": True} for index, tag_name in enumerate(tags)]
-                return self.ok(source, "raw", records, {**metadata, "mode": "dry_run"}, time.time() - start)
+                records = [
+                    {
+                        "name": tag_name,
+                        "tag": tag_name,
+                        "requested_tag": tag_name,
+                        "value": index + 1,
+                        "type": "DINT",
+                        "quality": "simulated",
+                        "ok": True,
+                    }
+                    for index, tag_name in enumerate(tags)
+                ]
+                metadata.update({
+                    "mode": "dry_run",
+                    "record_count": len(records),
+                    "ok_count": len(records),
+                    "error_count": 0,
+                    "query_support": self._supported_query_summary(),
+                })
+                return self.ok(source, domain, records, metadata, time.time() - start)
 
             if not self.connected or not self.client:
-                return self.fail(source, "Not connected", time.time() - start, code="not_connected")
+                return self.fail(source, "Not connected", time.time() - start, code="not_connected", details={"preflight_summary": metadata.get("preflight_summary")})
 
             result, retry_meta = self._read_with_optional_reconnect(tags)
             records, item_errors = self._normalize_tag_result(result)
@@ -500,6 +613,11 @@ class EtherNetIPConnector(BaseConnector):
                 **metadata,
                 **retry_meta,
                 **self._extract_plc_info(),
+                "mode": "live",
+                "record_count": len(records),
+                "ok_count": len([record for record in records if record.get("ok")]),
+                "error_count": len(item_errors),
+                "query_support": self._supported_query_summary(),
             }
 
             if item_errors and len(item_errors) == len(records):
@@ -509,12 +627,12 @@ class EtherNetIPConnector(BaseConnector):
                     first_error,
                     time.time() - start,
                     code=self._classify_item_errors(item_errors),
-                    details={"tag_errors": item_errors, "metadata": response_metadata},
+                    details={"tag_errors": item_errors, "records": records, "metadata": response_metadata},
                 )
             if item_errors:
                 return self.partial(
                     source,
-                    "raw",
+                    domain,
                     records,
                     response_metadata,
                     time.time() - start,
@@ -524,7 +642,7 @@ class EtherNetIPConnector(BaseConnector):
                         "details": {"tag_errors": item_errors},
                     },
                 )
-            return self.ok(source, "raw", records, response_metadata, time.time() - start)
+            return self.ok(source, domain, records, response_metadata, time.time() - start)
         except Exception as exc:
             code, details = self._normalize_exception(exc, fallback_code="read_error")
             return self.fail(source, str(exc), time.time() - start, code=code, details=details)
@@ -538,12 +656,15 @@ class EtherNetIPConnector(BaseConnector):
                 details = self._last_connect_error or {}
                 if details.get("message"):
                     message = details["message"]
-                return self.fail(source, message, time.time() - start, code=details.get("code", "connect_failed"), details=details.get("details"))
+                error_details = dict(details.get("details") or {})
+                error_details["preflight_summary"] = self._preflight_summary or self._build_preflight_summary(mode="live")
+                return self.fail(source, message, time.time() - start, code=details.get("code", "connect_failed"), details=error_details)
 
             metadata = {
                 **self._metadata_base(),
                 **({"tag_count": len(getattr(self.client, "tags", {}) or {})} if self.client is not None else {}),
                 **(self._extract_plc_info() if self.client is not None else {}),
+                "query_support": self._supported_query_summary(),
             }
 
             if self.client is None:
@@ -556,7 +677,7 @@ class EtherNetIPConnector(BaseConnector):
                 "name": metadata.get("name"),
                 "keyswitch": metadata.get("keyswitch"),
             }]
-            return self.ok(source, "raw", records, metadata, time.time() - start)
+            return self.ok(source, "raw", records, {**metadata, "mode": "live"}, time.time() - start)
         except Exception as exc:
             code, details = self._normalize_exception(exc, fallback_code="connect_failed")
             return self.fail(source, str(exc), time.time() - start, code=code, details=details)
@@ -564,6 +685,11 @@ class EtherNetIPConnector(BaseConnector):
     def discover(self) -> list:
         source = self._last_source or self.source(vendor="rockwell")
         caveats: List[dict] = [
+            {
+                "type": "preflight",
+                "scope": "runtime_preflight",
+                "summary": self._preflight_summary or self._build_preflight_summary(mode="dry_run" if self._config.get("dry_run") else "live"),
+            },
             {
                 "type": "stack_risk",
                 **self._stack_risk_metadata(),
@@ -575,6 +701,10 @@ class EtherNetIPConnector(BaseConnector):
             {
                 "type": "maturity",
                 **self._maturity_assessment(),
+            },
+            {
+                "type": "query_support",
+                **self._supported_query_summary(),
             },
         ]
         if self._runtime_warning:
@@ -611,6 +741,7 @@ class EtherNetIPConnector(BaseConnector):
                 "path": self.connection_path,
                 **{k: v for k, v in info.items() if v is not None},
                 "tag_count": len(tags),
+                "discover_scope": "cached_uploaded_tag_catalog",
             }
         ]
         for tag_name, tag_info in list(tags.items())[: self.DEFAULT_TAG_DISCOVER_LIMIT]:
@@ -618,6 +749,7 @@ class EtherNetIPConnector(BaseConnector):
                 {
                     "type": "tag",
                     "tag": tag_name,
+                    "name": tag_name,
                     "data_type": tag_info.get("data_type_name") or tag_info.get("data_type"),
                     "tag_type": tag_info.get("tag_type"),
                     "dimensions": tag_info.get("dimensions"),

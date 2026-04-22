@@ -47,12 +47,14 @@ class IbmMaximoConnector(BaseConnector):
         self.config: Dict[str, Any] = {}
         self._auth_mode: str = "maxauth"
         self._last_connect_error: Optional[Dict[str, Any]] = None
+        self._last_preflight: Optional[Dict[str, Any]] = None
 
     def connect(self, config: dict) -> bool:
         self.connected = False
         self.client = None
         self.config = {}
         self._last_connect_error = None
+        self._last_preflight = None
         try:
             resolved = self._resolve_nested_env_values(dict(config or {}))
             normalized = self._normalize_config(resolved)
@@ -149,6 +151,7 @@ class IbmMaximoConnector(BaseConnector):
                     pass
         self.config = {}
         self._last_connect_error = None
+        self._last_preflight = None
         super().disconnect()
 
     def read(self, query: dict) -> dict:
@@ -159,15 +162,20 @@ class IbmMaximoConnector(BaseConnector):
             mode = self._resolve_read_mode(effective_query)
             if effective_query.get("dry_run", False):
                 request_spec = self._build_request_spec(effective_query, mode=mode, allow_unconnected=True)
+                records = self._dry_run_records(effective_query, mode, request_spec)
+                metadata = {
+                    "mode": "dry_run",
+                    "operation": mode,
+                    "request": self._preview_request(request_spec),
+                    "record_count": len(records),
+                }
+                if effective_query.get("profile"):
+                    metadata["profile"] = effective_query["profile"]
                 return self.ok(
                     source,
-                    "raw",
-                    self._dry_run_records(effective_query, mode, request_spec),
-                    {
-                        "mode": "dry_run",
-                        "operation": mode,
-                        "request": self._preview_request(request_spec),
-                    },
+                    self._infer_domain(mode, effective_query, request_spec),
+                    records,
+                    metadata,
                     time.time() - start,
                 )
 
@@ -176,7 +184,7 @@ class IbmMaximoConnector(BaseConnector):
             records, metadata = self._execute_request(mode, request_spec, effective_query)
             if effective_query.get("profile"):
                 metadata["profile"] = effective_query["profile"]
-            return self.ok(source, "raw", records, metadata, time.time() - start)
+            return self.ok(source, self._infer_domain(mode, effective_query, request_spec), records, metadata, time.time() - start)
         except Exception as exc:
             classified = self._classify_exception(exc)
             error_payload = self._error_payload(classified)
@@ -212,9 +220,17 @@ class IbmMaximoConnector(BaseConnector):
                 return self.fail(source, "Connection test failed", time.time() - start, code="not_connected")
 
             if self.config.get("dry_run", False):
+                metadata = {
+                    "mode": "dry_run",
+                    "api_family": self.client["api_family"],
+                    "auth_mode": self._auth_mode,
+                    "family_base_url": self.client["family_base_url"],
+                }
+                if self._last_preflight:
+                    metadata["preflight"] = self._last_preflight
                 return self.ok(
                     source,
-                    "raw",
+                    "maintenance",
                     [{
                         "test": "configured",
                         "mode": "dry_run",
@@ -223,7 +239,7 @@ class IbmMaximoConnector(BaseConnector):
                         "family_base_url": self.client["family_base_url"],
                         "api_family": self.client["api_family"],
                     }],
-                    {},
+                    metadata,
                     time.time() - start,
                 )
 
@@ -231,6 +247,7 @@ class IbmMaximoConnector(BaseConnector):
                 url = self._absolute_url(str(self.config["test_path"]))
                 response = self._request_response("GET", url, operation="test_path")
                 payload = self._parse_json_or_text(response)
+                trace = self._trace_metadata(response)
                 records = [{
                     "test": "connected",
                     "api_family": self.client["api_family"],
@@ -239,7 +256,16 @@ class IbmMaximoConnector(BaseConnector):
                     "status_code": response.status_code,
                     "payload_type": type(payload).__name__,
                 }]
-                return self.ok(source, "raw", records, {"request_url": response.url}, time.time() - start)
+                metadata = {
+                    "request_url": response.url,
+                    "status_code": response.status_code,
+                    "payload_type": type(payload).__name__,
+                }
+                if trace:
+                    metadata["trace"] = trace
+                if self._last_preflight:
+                    metadata["preflight"] = self._last_preflight
+                return self.ok(source, "maintenance", records, metadata, time.time() - start)
 
             request_spec = self._build_request_spec({
                 "mode": "object_structure",
@@ -249,9 +275,11 @@ class IbmMaximoConnector(BaseConnector):
                 "lean": True,
             }, mode="object_structure")
             records, metadata = self._execute_object_structure(request_spec, {"max_pages": 1})
+            if self._last_preflight:
+                metadata["preflight"] = self._last_preflight
             return self.ok(
                 source,
-                "raw",
+                "maintenance",
                 [{
                     "test": "connected",
                     "api_family": self.client["api_family"],
@@ -284,6 +312,8 @@ class IbmMaximoConnector(BaseConnector):
             "type": "capabilities",
             "source": source,
             "api_family": (self.client or {}).get("api_family") or self.config.get("api_family") or "oslc",
+            "auth_mode": (self.client or {}).get("auth_mode") or self.config.get("auth_mode") or self._auth_mode,
+            "default_object_structure": self.config.get("default_object_structure") or "mxapiasset",
             "supports": [
                 "object_structure_reads",
                 "raw_path_reads",
@@ -291,16 +321,26 @@ class IbmMaximoConnector(BaseConnector):
                 "dry_run_previews",
                 "optional_nextPage_pagination",
                 "discovery_via_configured_paths",
+                "trace_metadata_passthrough",
+                "maintenance_domain_inference",
             ],
             "notes": [
                 "Maximo endpoint shapes vary by version, object structure publication and tenant configuration.",
                 "Default implementation targets published REST/OSLC object structures under /maximo/oslc/os or /maximo/api/os.",
                 "For tenant-specific routes, use mode=path and pass the exact relative path or absolute URL.",
+                "Result metadata includes request/trace context and best-effort entity hints; it does not claim tenant field validation.",
             ],
         }
         items.append(capabilities)
 
         if not self.connected or not self.client:
+            items.append({
+                "type": "configured_defaults",
+                "source": source,
+                "default_object_structure": self.config.get("default_object_structure") or "mxapiasset",
+                "discovery_paths": self._normalize_string_list(self.config.get("discovery_paths")),
+                "discover_object_structures": self._normalize_string_list(self.config.get("discover_object_structures")),
+            })
             items.append({
                 "type": "limitations",
                 "source": source,
@@ -309,6 +349,8 @@ class IbmMaximoConnector(BaseConnector):
             return items
 
         if self.config.get("dry_run", False):
+            if self._last_preflight:
+                items.append({"type": "preflight", "source": source, **self._last_preflight})
             items.append({
                 "type": "object_structures_preview",
                 "source": source,
@@ -322,14 +364,18 @@ class IbmMaximoConnector(BaseConnector):
                 url = self._absolute_url(path)
                 response = self._request_response("GET", url, operation="discover_path")
                 payload = self._parse_json_or_text(response)
-                items.append({
+                discovery_item = {
                     "type": "discovery_path",
                     "source": source,
                     "path": path,
                     "url": response.url,
                     "status_code": response.status_code,
                     "summary": self._payload_summary(payload),
-                })
+                }
+                trace = self._trace_metadata(response)
+                if trace:
+                    discovery_item["trace"] = trace
+                items.append(discovery_item)
 
             for object_structure in self._normalize_string_list(self.config.get("discover_object_structures"))[:10]:
                 spec = self._build_request_spec({
@@ -346,7 +392,12 @@ class IbmMaximoConnector(BaseConnector):
                     "object_structure": object_structure,
                     "record_count": len(records),
                     "request_url": metadata.get("request_url"),
+                    "entity_hint": self._infer_entity_hint(object_structure=object_structure),
                     "records_preview": records[:3],
+                    "metadata": {
+                        "response_info": metadata.get("response_info", {}),
+                        "trace": metadata.get("trace", {}),
+                    },
                 })
 
             return items
@@ -488,7 +539,16 @@ class IbmMaximoConnector(BaseConnector):
     def _preflight_connection(self) -> None:
         path = self.config.get("test_path") or (self.client["family_base_url"] if self.client else self.config["base_url"])
         url = self._absolute_url(str(path))
-        self._request_response("GET", url, operation="connect_preflight")
+        response = self._request_response("GET", url, operation="connect_preflight")
+        self._last_preflight = {
+            "path": str(path),
+            "request_url": response.url,
+            "status_code": response.status_code,
+            "at": self.now_iso(),
+        }
+        trace = self._trace_metadata(response)
+        if trace:
+            self._last_preflight["trace"] = trace
 
     def _resolve_read_mode(self, query: Dict[str, Any]) -> str:
         explicit = str(query.get("mode") or query.get("operation") or "").strip().lower()
@@ -565,9 +625,15 @@ class IbmMaximoConnector(BaseConnector):
             metadata = {
                 "operation": "path",
                 "request_url": self._append_query(request_spec["url"], request_spec.get("params") or {}),
+                "resolved_url": response.url,
                 "status_code": response.status_code,
                 "payload_type": type(payload).__name__,
+                "record_count": len(records),
+                "entity_hint": self._infer_entity_hint(path=request_spec.get("url")),
             }
+            trace = self._trace_metadata(response)
+            if trace:
+                metadata["trace"] = trace
             return records, metadata
         return self._execute_object_structure(request_spec, query)
 
@@ -604,12 +670,19 @@ class IbmMaximoConnector(BaseConnector):
         metadata = {
             "operation": "object_structure",
             "object_structure": request_spec.get("object_structure"),
+            "entity_hint": self._infer_entity_hint(object_structure=request_spec.get("object_structure")),
             "request_url": self._append_query(request_spec["url"], request_spec.get("params") or {}),
             "pages_fetched": pages_fetched,
             "record_count": len(records),
             "visited_urls": visited_urls,
             "response_info": response_info,
+            "identifier_fields": self._identifier_fields(records),
         }
+        if response_info:
+            metadata["has_next_page_hint"] = bool(self._next_page_value(response_info))
+        trace = self._trace_metadata(response)
+        if trace:
+            metadata["trace"] = trace
         return records, metadata
 
     def _request_response(self, method: str, url: str, *, operation: str, params: Optional[Dict[str, Any]] = None) -> requests.Response:
@@ -706,14 +779,13 @@ class IbmMaximoConnector(BaseConnector):
 
     def _next_page_url(self, payload: Any, response: requests.Response) -> Optional[str]:
         response_info = self._response_info(payload)
-        for key in ("nextPage", "nextpage", "oslc:nextPage"):
-            value = response_info.get(key)
-            if isinstance(value, str) and value.strip():
-                return self._absolute_url(value)
-            if isinstance(value, dict):
-                href = value.get("href") or value.get("rdf:resource") or value.get("resource")
-                if href:
-                    return self._absolute_url(str(href))
+        next_value = self._next_page_value(response_info)
+        if isinstance(next_value, str) and next_value.strip():
+            return self._absolute_url(next_value)
+        if isinstance(next_value, dict):
+            href = next_value.get("href") or next_value.get("rdf:resource") or next_value.get("resource")
+            if href:
+                return self._absolute_url(str(href))
         if isinstance(payload, dict):
             direct_next = payload.get("next")
             if isinstance(direct_next, str) and direct_next.strip():
@@ -726,6 +798,13 @@ class IbmMaximoConnector(BaseConnector):
                     return self._absolute_url(section[1:].split(">", 1)[0])
         return None
 
+    def _next_page_value(self, response_info: Dict[str, Any]) -> Any:
+        for key in ("nextPage", "nextpage", "oslc:nextPage"):
+            value = response_info.get(key)
+            if value not in (None, ""):
+                return value
+        return None
+
     def _payload_summary(self, payload: Any) -> Dict[str, Any]:
         if isinstance(payload, dict):
             return {
@@ -736,6 +815,63 @@ class IbmMaximoConnector(BaseConnector):
         if isinstance(payload, list):
             return {"payload_type": "list", "length": len(payload)}
         return {"payload_type": type(payload).__name__}
+
+    def _infer_domain(self, mode: str, query: Dict[str, Any], request_spec: Dict[str, Any]) -> str:
+        explicit_domain = str(query.get("domain") or "").strip().lower()
+        if explicit_domain in {"production", "maintenance", "energy", "quality", "raw"}:
+            return explicit_domain
+        entity_hint = self._infer_entity_hint(
+            object_structure=request_spec.get("object_structure") or query.get("object_structure") or query.get("object"),
+            path=request_spec.get("url") or query.get("path") or query.get("endpoint"),
+        )
+        if entity_hint in {"asset", "work_order", "location", "service_request", "job_plan", "preventive_maintenance"}:
+            return "maintenance"
+        if mode == "object_structure":
+            return "maintenance"
+        return "raw"
+
+    def _infer_entity_hint(self, *, object_structure: Any = None, path: Any = None) -> str:
+        haystack = " ".join(str(part or "") for part in (object_structure, path)).lower()
+        if any(token in haystack for token in ("mxapiasset", "/asset", "assetnum", "asset/")):
+            return "asset"
+        if any(token in haystack for token in ("mxapiwo", "workorder", "work_order", "wonum", "/wo", "/workorder")):
+            return "work_order"
+        if any(token in haystack for token in ("mxapilocation", "/location", "location/")):
+            return "location"
+        if any(token in haystack for token in ("mxapisr", "servicerequest", "service_request", "/sr")):
+            return "service_request"
+        if any(token in haystack for token in ("jobplan", "mxapijobplan")):
+            return "job_plan"
+        if any(token in haystack for token in ("preventivemaintenance", "pm/", "mxapipm")):
+            return "preventive_maintenance"
+        return "unknown"
+
+    def _identifier_fields(self, records: List[dict]) -> List[str]:
+        preferred = ["assetnum", "wonum", "location", "ticketid", "siteid", "href", "spi:href", "rdf:about", "id"]
+        fields: List[str] = []
+        for record in records[:10]:
+            if not isinstance(record, dict):
+                continue
+            for key in preferred:
+                if key in record and key not in fields:
+                    fields.append(key)
+        return fields
+
+    def _trace_metadata(self, response: requests.Response) -> Dict[str, Any]:
+        headers = getattr(response, "headers", {}) or {}
+        trace: Dict[str, Any] = {}
+        for header_name in (
+            "x-request-id",
+            "x-correlation-id",
+            "x-global-transaction-id",
+            "x-mx-transaction-id",
+            "traceparent",
+            "tracestate",
+        ):
+            value = headers.get(header_name) or headers.get(header_name.title()) or headers.get(header_name.upper())
+            if value not in (None, ""):
+                trace[header_name] = value
+        return trace
 
     def _dry_run_records(self, query: Dict[str, Any], mode: str, request_spec: Dict[str, Any]) -> List[dict]:
         if mode == "path":

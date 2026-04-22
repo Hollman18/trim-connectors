@@ -36,7 +36,9 @@
     "utf8_base64_decoding",
     "structured_retries",
     "dry_run",
-    "structured_error_mapping"
+    "structured_error_mapping",
+    "partial_result_semantics",
+    "inventory_summary_discovery"
   ],
   "domains": [
     "raw",
@@ -46,6 +48,7 @@
   "notes": [
     "Implemented locally against the official Google Cloud Pub/Sub Python client with synchronous pull-based reads as the main data path for this repo.",
     "Supports auth via ADC, service account file or inline service account info, plus discovery of topics, subscriptions and topic-to-subscription relationships.",
+    "Pull reads now expose partial result semantics when Pub/Sub returns fewer messages than requested or none during the read window, which is friendlier for runtime result mapping than treating every short pull as full success.",
     "The current scope intentionally excludes publish, streaming pull, snapshots, seek and deep schema-management workflows.",
     "Real validation against a live GCP project, IAM, subscriptions and credentials is still required before claiming field-tested or production-ready status."
   ]

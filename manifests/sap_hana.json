@@ -29,7 +29,10 @@
     "tls_encryption",
     "certificate_validation",
     "catalog_discovery",
-    "read_only_guardrails"
+    "discovery_scope_filter",
+    "read_only_guardrails",
+    "structured_error_mapping",
+    "sanitized_logging"
   ],
   "domains": [
     "raw",
@@ -41,7 +44,8 @@
   "notes": [
     "Implemented locally around the official SAP HANA Python DB-API driver hdbcli.",
     "Read paths are intentionally hardened for safe, read-only usage and reject mutating or ambiguous SQL patterns.",
-    "Discovery targets SYS.TABLES, SYS.TABLE_COLUMNS, SYS.VIEWS and SYS.VIEW_COLUMNS and therefore depends on real catalog permissions.",
+    "Structured select identifier handling is validated defensively instead of relying on permissive quoting.",
+    "Discovery targets SYS.TABLES, SYS.TABLE_COLUMNS, SYS.VIEWS and SYS.VIEW_COLUMNS and can be narrowed with discover_schemas when catalog permissions are scoped.",
     "Remaining uncertainty is limited to live SAP HANA environment validation: endpoint, credentials, permissions, TLS artifacts and real schemas/tables/views.",
     "Compliance caveat: deployment posture depends on the SAP HANA client/runtime packaging model around hdbcli and target-environment assumptions; keep approved-with-caveat until packaging guidance is fully standardized."
   ]

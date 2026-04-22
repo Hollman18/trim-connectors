@@ -139,6 +139,21 @@ class TestOsiPiAfConnector(unittest.TestCase):
         self.assertIn("asset_databases", item_types)
         self.assertIn("elements", item_types)
         self.assertIn("attributes", item_types)
+        self.assertIn("af_scope", item_types)
+
+    def test_test_dry_run_includes_af_scope_config(self):
+        self.assertTrue(self.connector.connect({
+            "base_url": "https://pi.local",
+            "af_server": "AFSRV01",
+            "af_database": "PlantDB",
+            "default_element_path": "\\\\AFSRV01\\PlantDB\\Area A\\Pump 01",
+            "dry_run": True,
+        }))
+        payload = self.connector.test()
+        self.assertEqual(payload["status"], "ok")
+        self.assertEqual(payload["data"]["metadata"]["scope"]["integration"], "pi_web_api_af")
+        self.assertEqual(payload["data"]["metadata"]["af_scope_config"]["af_database"], "PlantDB")
+        validate_payload(payload)
 
 
 if __name__ == "__main__":

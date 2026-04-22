@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import importlib
+import socket
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -92,6 +93,7 @@ class ApacheKafkaConnector(BaseConnector):
                 return True
 
             self._sdk = self._load_sdk()
+            self._tcp_preflight_bootstrap_servers(normalized["bootstrap_servers"], normalized["metadata_timeout_seconds"])
             client_config = self._build_client_config(normalized)
             self._admin = self._sdk["AdminClient"](client_config)
             self.client = self._admin
@@ -352,6 +354,7 @@ class ApacheKafkaConnector(BaseConnector):
         records: List[dict] = []
         filtered_out = 0
         polls = 0
+        partition_eof_events = 0
         try:
             deadline = time.time() + query["read_timeout_seconds"]
             while len(records) < query["max_messages"] and time.time() < deadline:
@@ -360,7 +363,11 @@ class ApacheKafkaConnector(BaseConnector):
                 if message is None:
                     continue
                 if hasattr(message, "error") and message.error() is not None:
-                    raise ReadError(str(message.error()), details={"topic": query["topic"], "partition": query.get("partition")})
+                    error = message.error()
+                    if self._is_partition_eof(error):
+                        partition_eof_events += 1
+                        continue
+                    raise ReadError(str(error), details={"topic": query["topic"], "partition": query.get("partition")})
                 record = self._message_to_record(message, query["data_encoding"], include_headers=query["include_headers"])
                 if query.get("key_equals") is not None and record.get("key") != query.get("key_equals"):
                     filtered_out += 1
@@ -385,6 +392,7 @@ class ApacheKafkaConnector(BaseConnector):
             "received_messages": len(records),
             "filtered_out_messages": filtered_out,
             "polls": polls,
+            "partition_eof_events": partition_eof_events,
             "group_id": self._config.get("group_id"),
         }
         if records and len(records) >= query["max_messages"]:
@@ -503,7 +511,30 @@ class ApacheKafkaConnector(BaseConnector):
             raise ConfigError(f"data_encoding must be one of {', '.join(sorted(self.VALID_DATA_ENCODINGS))}")
         if normalized["mode"] in {"consume", "topic_metadata", "partition_offsets"} and not normalized["topic"]:
             raise ConfigError("topic is required for the selected read mode")
+        if normalized["offset"] is not None and normalized["partition"] is None:
+            raise ConfigError("partition is required when offset is provided")
         return normalized
+
+    def _tcp_preflight_bootstrap_servers(self, bootstrap_servers: str, timeout_seconds: float) -> None:
+        failures = []
+        for entry in [item.strip() for item in str(bootstrap_servers or "").split(",") if item.strip()]:
+            try:
+                host, port = self._split_bootstrap_server(entry)
+                with socket.create_connection((host, port), timeout=timeout_seconds):
+                    return
+            except Exception as exc:
+                failures.append({"server": entry, "error": str(exc)})
+        raise TransientConnectionError("Kafka bootstrap TCP preflight failed", details={"bootstrap_servers": bootstrap_servers, "failures": failures})
+
+    def _split_bootstrap_server(self, value: str) -> Tuple[str, int]:
+        text = str(value).strip()
+        if text.startswith("[") and "]:" in text:
+            host, port_text = text[1:].split("]:", 1)
+            return host, self._coerce_int(port_text, field="bootstrap_server_port", minimum=1, maximum=65535)
+        if ":" not in text:
+            return text, self.DEFAULT_PORT
+        host, port_text = text.rsplit(":", 1)
+        return host, self._coerce_int(port_text, field="bootstrap_server_port", minimum=1, maximum=65535)
 
     def _build_client_config(self, config: Dict[str, Any]) -> Dict[str, Any]:
         client_config: Dict[str, Any] = {
@@ -592,6 +623,10 @@ class ApacheKafkaConnector(BaseConnector):
             "replica_count": len(list(getattr(partition_md, "replicas", []) or [])),
             "isr_count": len(list(getattr(partition_md, "isrs", []) or [])),
         }
+
+    def _is_partition_eof(self, error: Any) -> bool:
+        text = str(error or "").lower()
+        return any(marker in text for marker in ["partition eof", "_partition_eof", "end of partition", "broker: no more messages"])
 
     def _message_to_record(self, message: Any, data_encoding: str, *, include_headers: bool) -> Dict[str, Any]:
         value = message.value() if callable(getattr(message, "value", None)) else None

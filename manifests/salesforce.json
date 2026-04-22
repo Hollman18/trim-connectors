@@ -34,7 +34,10 @@
     "dry_run",
     "read_only_guardrails",
     "structured_http_error_mapping",
-    "retry_on_transient_errors"
+    "retry_on_transient_errors",
+    "profiles",
+    "request_url_metadata",
+    "attribute_drop_default"
   ],
   "domains": [
     "raw",

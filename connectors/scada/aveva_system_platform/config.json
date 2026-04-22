@@ -1,24 +1,42 @@
 {
-  "endpoint": "opc.tcp://system-platform-gateway.local:4840",
-  "username": "operator",
-  "password": "env:AVEVA_SYSTEM_PLATFORM_PASSWORD",
-  "security_mode": "none",
-  "security_policy": "None",
-  "discover_max_depth": 2,
-  "discover_max_nodes": 100,
-  "read_max_nodes": 50,
-  "catalog_preview_limit": 25,
-  "catalog_format": "auto",
-  "catalog_delimiter": ",",
-  "catalog_case_sensitive": false,
-  "tag_catalog_path": "/data/aveva-system-platform-catalog.csv",
-  "profiles": {
-    "production_core": {
-      "attribute_paths": [
-        "Area1.Pump101.Speed",
-        "Area1.Pump101.Run"
-      ],
-      "domain": "production"
-    }
-  }
+  "connector_id": "aveva_system_platform",
+  "auth_type": "credentials",
+  "runtime": "python",
+  "transport": "opcua",
+  "timeout_seconds": 15,
+  "required_fields": [
+    "host"
+  ],
+  "optional_fields": [
+    "endpoint",
+    "port",
+    "username",
+    "password",
+    "security_mode",
+    "security_policy",
+    "certificate",
+    "private_key",
+    "certificate_path",
+    "private_key_path",
+    "server_certificate_path",
+    "application_name",
+    "discover_max_depth",
+    "discover_max_nodes",
+    "read_max_nodes",
+    "dry_run",
+    "profiles",
+    "tag_catalog_path",
+    "dictionary_path",
+    "catalog_format",
+    "catalog_delimiter",
+    "catalog_case_sensitive",
+    "catalog_preview_limit",
+    "galaxy_name"
+  ],
+  "notes": [
+    "Live data path is AVEVA System Platform exposed through OPC UA, typically via OI Gateway or an equivalent northbound service.",
+    "Optional CSV/JSON Galaxy/object/attribute catalogs are supported for discovery assistance and attribute_path-to-node mapping.",
+    "Secure OPC UA setups can use certificate/private_key or certificate_path/private_key_path, with optional server_certificate_path pinning.",
+    "GRAccess/.NET, OPC DA/DCOM, SuiteLink and historian-native paths are intentionally out of scope for this Python/Linux connector implementation."
+  ]
 }

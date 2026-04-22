@@ -6,7 +6,7 @@ This connector intentionally models the most realistic public integration surfac
 
 - **read-only consumption of exported JSON/XML artifacts**
 - especially exports used in **RIPS / FEV (Factura Electrónica de Venta)** workflows
-- local parsing, summarization, and discovery of file-based exports
+- local parsing, summarization, filtering, preflight, and discovery of file-based exports
 
 ## Why this scope
 
@@ -41,6 +41,8 @@ So this connector is deliberately strong **within a file-export surface** and co
 }
 ```
 
+`export_path` also supports `env:VARIABLE_NAME` resolution.
+
 ## Example read
 
 ### Summary mode
@@ -61,6 +63,25 @@ connector.read({
 })
 ```
 
+### Filtered read
+
+```python
+connector.read({
+  "mode": "summary",
+  "format": "json",
+  "document_kind": "rips_fev_bundle",
+  "invoice_number": "FEV-9001"
+})
+```
+
+Supported read filters:
+
+- `format`: `json` or `xml`
+- `document_kind`
+- `invoice_number`
+- `transaction_id`
+- `contains_key` / `contains_tag`
+
 ## Output behavior
 
 The connector extracts, when present:
@@ -72,6 +93,23 @@ The connector extracts, when present:
 - services count
 - small previews of users and services
 
+Runtime-facing metadata also includes:
+
+- request summary
+- preflight summary in `test()` and dry-run reads
+- matched/scanned file counts
+- matched file list
+- format/document kind counters
+
+## Discover / preflight
+
+`discover()` reports:
+
+- implemented coverage notes
+- active configuration summary
+- dry-run preflight when applicable
+- file preview and lightweight aggregate counts when connected to real local exports
+
 ## Maturity note
 
 **Implemented locally, real validation pending.**
@@ -82,6 +120,8 @@ What is validated locally:
 - XML parsing
 - directory discovery
 - dry-run behavior
+- query filtering
+- preflight and discover behavior
 - schema-conformant connector payloads
 
 What still needs a customer environment:
@@ -89,6 +129,7 @@ What still needs a customer environment:
 - sample exports from a real Zeus Salud installation
 - confirmation of export naming conventions
 - confirmation of field names used by the customer’s Zeus/Siesa deployment
+- confirmation of real-world export variability across sites/versions
 
 ## Compliance / licensing
 

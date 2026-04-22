@@ -31,7 +31,11 @@
     "dry_run",
     "partial_results",
     "retry_backoff",
-    "structured_config_validation"
+    "structured_config_validation",
+    "preflight_summary_metadata",
+    "query_trace_metadata",
+    "addressing_metadata",
+    "record_count_metadata"
   ],
   "domains": [
     "raw",
@@ -44,6 +48,7 @@
     "Implements BACnet/IP discovery and generic property reads with an explicit scope limited to BACnet/IP rather than claiming all BACnet transports/services.",
     "The remaining expected debt is limited to real BACnet/IP network reachability, real device IDs/objects/properties and real segmentation/firewall behavior.",
     "The live adapter is dependency-gated on bacpypes3 and unit-tested locally through fake BACnet clients to validate connector logic without plant hardware.",
-    "Compliance caveat: deployment posture depends on bacpypes3 runtime maturity and BACnet environment specifics; keep approved-with-caveat until installation and field-compatibility guidance are more standardized."
+    "Compliance caveat: deployment posture depends on bacpypes3 runtime maturity and BACnet environment specifics; keep approved-with-caveat until installation and field-compatibility guidance are more standardized.",
+    "Runtime-facing responses now expose preflight_summary/query_trace/addressing metadata for BACnet/IP reads and discovery traces."
   ]
 }

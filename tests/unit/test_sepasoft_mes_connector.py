@@ -203,6 +203,43 @@ class TestSepasoftMesConnector(unittest.TestCase):
         self.assertEqual(request["json"]["filters"]["status"], "ACTIVE")
         self.assertEqual(request["json"]["line"], "L2")
 
+    def test_read_metadata_includes_resource_traceability(self):
+        ok = self.connector.connect({
+            "base_url": "https://gateway.example.com:8043",
+            "project": "trim_api",
+            "auth_mode": "none",
+            "dry_run": True,
+        })
+        self.assertTrue(ok)
+        self.connector.connected = True
+        self.connector.client["session"].request = lambda *args, **kwargs: FakeResponse(json_data={"records": [{"id": "RUN-1"}]}, url=self.connector.client["read_url"])
+        payload = self.connector.read({"operation": "resource", "resource": "production_runs", "limit": 1})
+        self.assertEqual(payload["status"], "ok")
+        metadata = payload["data"]["metadata"]
+        self.assertEqual(metadata["operation"], "resource")
+        self.assertEqual(metadata["resource"], "production_runs")
+        self.assertEqual(metadata["resource_path"], self.connector.client["read_url"])
+
+    def test_discover_keeps_endpoint_errors_as_partial_results(self):
+        ok = self.connector.connect({
+            "base_url": "https://gateway.example.com:8043",
+            "project": "trim_api",
+            "auth_mode": "none",
+            "dry_run": True,
+        })
+        self.assertTrue(ok)
+        responses = [
+            FakeResponse(status_code=404, json_data={"error": "missing"}, url=self.connector.client["capabilities_url"], reason="Not Found"),
+            FakeResponse(json_data={"records": [{"name": "Line 1"}]}, url=self.connector.client["discover_url"]),
+        ]
+        self.connector.config["dry_run"] = False
+        self.connector.client["session"].request = lambda *args, **kwargs: responses.pop(0)
+        items = self.connector.discover()
+        endpoint_errors = [item for item in items if item["type"] == "endpoint_error"]
+        self.assertEqual(len(endpoint_errors), 1)
+        self.assertEqual(endpoint_errors[0]["phase"], "capabilities")
+        self.assertIn("discover_endpoint", [item["type"] for item in items])
+
 
 if __name__ == "__main__":
     unittest.main()

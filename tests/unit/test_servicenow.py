@@ -187,6 +187,35 @@ class TestServiceNowConnector(unittest.TestCase):
         payload = self.connector.read({"mode": "describe", "table": "incident"})
         self.assertEqual(payload["status"], "ok")
         self.assertEqual(payload["data"]["records"][0]["element"], "number")
+        self.assertEqual(payload["data"]["metadata"]["table"], "incident")
+        self.assertEqual(payload["data"]["metadata"]["scope"], "table_dictionary")
+
+    def test_read_profile_merges_overrides_in_dry_run(self):
+        self.assertTrue(self.connector.connect({
+            "auth_mode": "access_token",
+            "base_url": "https://instance.service-now.com",
+            "access_token": "secret-token",
+            "dry_run": True,
+            "profiles": {
+                "incidents": {
+                    "mode": "table",
+                    "table": "incident",
+                    "fields": ["sys_id", "number"],
+                    "limit": 5,
+                }
+            },
+        }))
+        payload = self.connector.read({"profile": "incidents", "limit": 1, "dry_run": True})
+        self.assertEqual(payload["status"], "ok")
+        self.assertEqual(payload["data"]["metadata"]["profile"], "incidents")
+        self.assertIn("sysparm_limit=1", payload["data"]["metadata"]["request"]["url"])
+
+    def test_discover_lists_profiles_when_not_connected(self):
+        connector = ServiceNowConnector()
+        connector.config = {"profiles": {"incidents": {"table": "incident"}}}
+        items = connector.discover()
+        self.assertEqual(items[0]["type"], "profiles")
+        self.assertEqual(items[0]["available_profiles"], ["incidents"])
 
     @patch("connectors.cmms.servicenow.connector.requests.Session")
     def test_test_uses_test_table(self, mock_session_cls):

@@ -196,7 +196,7 @@ class SiemensS7Connector(BaseConnector):
             if normalized["mode"] == "points":
                 payload = self._read_points(normalized, source, dry_run=normalized["dry_run"])
             else:
-                payload = self._read_single(normalized["point"], source, dry_run=normalized["dry_run"])
+                payload = self._read_single(normalized, source, dry_run=normalized["dry_run"])
             payload["elapsed_seconds"] = round(float(time.time() - start), 3)
             log_event(
                 "info",
@@ -240,6 +240,7 @@ class SiemensS7Connector(BaseConnector):
                         "library": "python-snap7",
                         "profiles": sorted(self.config.get("profiles", {}).keys()),
                         "address_formats": self._supported_address_formats(),
+                        "session": self._session_summary(),
                     },
                     time.time() - start,
                 )
@@ -269,6 +270,7 @@ class SiemensS7Connector(BaseConnector):
                     "cp_info": cp_info,
                     "order_code": order_code,
                     "profiles": sorted(self.config.get("profiles", {}).keys()),
+                    "session": self._session_summary(),
                 },
                 time.time() - start,
             )
@@ -295,6 +297,16 @@ class SiemensS7Connector(BaseConnector):
             {
                 "type": "address_formats",
                 "items": self._supported_address_formats(),
+            },
+            {
+                "type": "session_semantics",
+                "transport": "s7comm_iso_on_tcp",
+                "defaults": {"port": 102, "rack": 0, "slot": 1, "connection_type": 3},
+                "read_semantics": [
+                    "Single reads return per-point decoded values plus raw bytes.",
+                    "Points mode coalesces contiguous reads by area/db_number/start to reduce round-trips.",
+                    "Addressing is absolute-memory oriented; symbolic browse is intentionally out of scope.",
+                ],
             },
             {
                 "type": "profiles",
@@ -373,7 +385,7 @@ class SiemensS7Connector(BaseConnector):
                 raise ConfigError(f"profile {name} must define a non-empty points list")
             validated[str(name)] = {
                 "name": str(name),
-                "domain": str(profile.get("domain") or "raw"),
+                "domain": self._normalize_domain(profile.get("domain", "raw")),
                 "defaults": dict(defaults or {}),
                 "points": list(points),
             }
@@ -402,11 +414,11 @@ class SiemensS7Connector(BaseConnector):
                 raise ConfigError("points must be a non-empty list")
             domain = self._normalize_domain(query.get("domain", "raw"))
             normalized_points = [self._normalize_point(point, index=index, inherited_domain=domain) for index, point in enumerate(points)]
-            return {"mode": "points", "points": normalized_points, "dry_run": dry_run, "profile": query.get("profile")}
+            return {"mode": "points", "points": normalized_points, "dry_run": dry_run, "profile": query.get("profile"), "domain": domain}
         if dry_run and query.get("address") in (None, "") and query.get("area") in (None, ""):
             query = {**query, "address": "DB1.DBB0", "datatype": query.get("datatype", "bytes"), "count": query.get("count", 4)}
         point = self._normalize_point(query, index=0, inherited_domain=self._normalize_domain(query.get("domain", "raw")))
-        return {"mode": "single", "point": point, "dry_run": dry_run}
+        return {"mode": "single", "point": point, "dry_run": dry_run, "domain": point["domain"], "profile": query.get("profile")}
 
     def _normalize_point(self, point: Dict[str, Any], *, index: int, inherited_domain: str) -> Dict[str, Any]:
         if not isinstance(point, dict):
@@ -568,13 +580,24 @@ class SiemensS7Connector(BaseConnector):
             return f"{letter}{start}.{bit}"
         return f"{letter}B{start}" if area in {"input", "output", "memory"} else f"{letter}{start}"
 
-    def _read_single(self, point: Dict[str, Any], source: Dict[str, Any], *, dry_run: bool) -> dict:
+    def _read_single(self, normalized: Dict[str, Any], source: Dict[str, Any], *, dry_run: bool) -> dict:
+        point = normalized["point"]
+        metadata = {
+            "mode": "dry_run" if dry_run else "live",
+            "read_mode": "single",
+            "profile": normalized.get("profile"),
+            "session": self._session_summary(),
+            "addressing": self._point_trace(point),
+        }
+        metadata = {k: v for k, v in metadata.items() if v not in (None, {}, [])}
         if dry_run:
             record = self._dry_run_record(point)
-            return self.ok(source, point["domain"], [record], {"mode": "dry_run", "address": point["address"], "datatype": point["datatype"], "read_size": point["read_size"]})
+            metadata.update({"address": point["address"], "datatype": point["datatype"], "read_size": point["read_size"]})
+            return self.ok(source, point["domain"], [record], metadata)
         raw_bytes, retry_meta = self._read_bytes(point)
         record = self._record_from_point(point, raw_bytes)
-        return self.ok(source, point["domain"], [record], {"mode": "live", "address": point["address"], "datatype": point["datatype"], "read_size": point["read_size"], **retry_meta})
+        metadata.update({"address": point["address"], "datatype": point["datatype"], "read_size": point["read_size"], **retry_meta})
+        return self.ok(source, point["domain"], [record], metadata)
 
     def _read_points(self, normalized: Dict[str, Any], source: Dict[str, Any], *, dry_run: bool) -> dict:
         records: List[Dict[str, Any]] = []
@@ -600,9 +623,15 @@ class SiemensS7Connector(BaseConnector):
             "grouped_requests": len(grouped),
             "attempts": attempts or 1,
             "retried": retried,
+            "profile": normalized.get("profile"),
+            "session": self._session_summary(),
+            "addressing": {
+                "areas": sorted({point["area"] for point in normalized["points"]}),
+                "db_numbers": sorted({point["db_number"] for point in normalized["points"] if point["db_number"]}),
+                "points": [self._point_trace(point) for point in normalized["points"]],
+            },
         }
-        if normalized.get("profile"):
-            metadata["profile"] = normalized["profile"]
+        metadata = {k: v for k, v in metadata.items() if v not in (None, {}, [])}
         return self.ok(source, domain, records, metadata)
 
     def _group_points(self, points: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -783,6 +812,34 @@ class SiemensS7Connector(BaseConnector):
         if point.get("engineering_unit"):
             record["engineering_unit"] = point["engineering_unit"]
         return record
+
+
+    def _session_summary(self) -> Dict[str, Any]:
+        if not self.config:
+            return {}
+        return {
+            "transport": "s7comm_iso_on_tcp",
+            "host": self.config.get("host"),
+            "port": self.config.get("port"),
+            "rack": self.config.get("rack"),
+            "slot": self.config.get("slot"),
+            "connection_type": self.config.get("connection_type"),
+            "pdu_length": self.config.get("pdu_length"),
+            "connected": bool(self.connected),
+            "dry_run": bool(self.config.get("dry_run")),
+        }
+
+    def _point_trace(self, point: Dict[str, Any]) -> Dict[str, Any]:
+        return {
+            "name": point.get("name"),
+            "address": point.get("address"),
+            "area": point.get("area"),
+            "db_number": point.get("db_number"),
+            "start": point.get("start"),
+            "bit": point.get("bit"),
+            "datatype": point.get("datatype"),
+            "read_size": point.get("read_size"),
+        }
 
     def _supported_address_formats(self) -> List[str]:
         return [

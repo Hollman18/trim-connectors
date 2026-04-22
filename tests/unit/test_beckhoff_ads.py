@@ -158,6 +158,7 @@ class TestBeckhoffAdsConnector(unittest.TestCase):
         validate_payload(payload)
         self.assertEqual(payload["status"], "ok")
         self.assertEqual(payload["data"]["records"][0]["device_name"], "TwinCAT Runtime")
+        self.assertEqual(payload["data"]["metadata"]["session"]["transport"], "ads")
 
     def test_read_by_symbol_uses_catalog_alias_and_returns_value(self):
         catalog = self._write_catalog_csv()
@@ -171,6 +172,7 @@ class TestBeckhoffAdsConnector(unittest.TestCase):
         self.assertEqual(payload["status"], "ok")
         self.assertEqual(payload["data"]["records"][0]["symbol"], "MAIN.bPumpRun")
         self.assertTrue(payload["data"]["records"][0]["value"])
+        self.assertEqual(payload["data"]["metadata"]["addressing"]["symbols"][0]["requested_symbol"], "pump_run")
 
     def test_read_partial_when_one_symbol_fails(self):
         self.assertTrue(self.connector.connect({
@@ -229,3 +231,13 @@ class TestBeckhoffAdsConnector(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestBeckhoffAdsDomainValidation(unittest.TestCase):
+    def test_invalid_domain_is_rejected(self):
+        connector = BeckhoffAdsConnector()
+        connector.pyads_module = FakePyads()
+        self.assertTrue(connector.connect({"host": "192.168.1.50", "ams_net_id": "5.34.23.1.1.1", "dry_run": True}))
+        payload = connector.read({"symbol": "MAIN.bPumpRun", "domain": "invalid"})
+        self.assertEqual(payload["status"], "error")
+        self.assertEqual(payload["error"]["code"], "config_error")

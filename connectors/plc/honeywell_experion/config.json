@@ -45,12 +45,18 @@
     "browse_max_depth": 2,
     "browse_max_children": 50,
     "discover_max_nodes": 200,
+    "tag_catalog_path": "/data/honeywell-experion-points.csv",
+    "dictionary_path": "/data/honeywell-experion-points.json",
+    "catalog_format": "auto",
+    "catalog_delimiter": ",",
+    "catalog_case_sensitive": false,
+    "catalog_preview_limit": 50,
     "profiles": {
       "unit101": {
         "domain": "production",
         "point_names": [
-          "ns=2;s=Area1.Unit101.PV",
-          "ns=2;s=Area1.Unit101.MODE"
+          "Area1.Unit101.PV",
+          "Area1.Unit101.MODE"
         ]
       }
     }
@@ -58,6 +64,8 @@
   "notes": [
     "This connector specializes Honeywell Experion access through a standard OPC UA endpoint.",
     "The defended family coverage is Experion PKS / LX or adjacent Experion server deployments that actually expose OPC UA northbound.",
+    "CSV/JSON point catalogs are optional but useful for point-name and alias resolution plus metadata enrichment on returned records.",
     "Historian-native APIs, engineering/admin APIs, writes/commands and alarm/event workflows are intentionally out of scope.",
     "If security_mode/security_policy are enabled, client certificate and private key are required."
   ]
+}

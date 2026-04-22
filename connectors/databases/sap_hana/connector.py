@@ -63,6 +63,7 @@ class SapHanaConnector(BaseConnector):
         r"\bcallproc\s*\(",
     )
     SAFE_IDENTIFIER_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_\$#@]*$")
+    SAFE_HOST_RE = re.compile(r"^[A-Za-z0-9._:-]+$")
     DEFAULT_DISCOVER_LIMIT = 100
     MAX_LIMIT = 10000
 
@@ -84,6 +85,57 @@ class SapHanaConnector(BaseConnector):
                 details={"preferred_driver": "hdbcli", "tried": ["hdbcli.dbapi"]},
             ) from exc
 
+    def _parse_bool(self, value: Any, *, default: bool = False) -> bool:
+        if value is None:
+            return default
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, (int, float)):
+            return bool(value)
+        if isinstance(value, str):
+            normalized = value.strip().lower()
+            if normalized in {"1", "true", "yes", "y", "on"}:
+                return True
+            if normalized in {"0", "false", "no", "n", "off"}:
+                return False
+        raise ConfigError(f"Invalid boolean value: {value!r}")
+
+    def _normalize_string(self, value: Any, *, field: str) -> str:
+        if value in (None, ""):
+            return ""
+        if not isinstance(value, str):
+            raise ConfigError(f"{field} must be a string")
+        normalized = value.strip()
+        if not normalized:
+            raise ConfigError(f"{field} must not be empty")
+        if ";" in normalized or "\n" in normalized or "\r" in normalized:
+            raise ConfigError(f"{field} contains forbidden characters")
+        return normalized
+
+    def _normalize_identifier(self, value: Any, *, field: str) -> str:
+        normalized = self._normalize_string(value, field=field)
+        if not normalized:
+            return ""
+        parts = normalized.split(".")
+        if any(not self.SAFE_IDENTIFIER_RE.fullmatch(part) for part in parts):
+            raise ConfigError(f"{field} contains unsupported characters")
+        return normalized
+
+    def _normalize_schema_list(self, value: Any) -> List[str]:
+        if value in (None, ""):
+            return []
+        if isinstance(value, str):
+            items = [item.strip() for item in value.split(",") if item.strip()]
+        elif isinstance(value, list):
+            items = []
+            for item in value:
+                if not isinstance(item, str) or not item.strip():
+                    raise ConfigError("discover_schemas entries must be non-empty strings")
+                items.append(item.strip())
+        else:
+            raise ConfigError("discover_schemas must be a comma-separated string or list of strings")
+        return [self._normalize_identifier(item, field="discover_schemas entry") for item in items]
+
     def _hana_bool(self, value: Any) -> str:
         return "true" if bool(value) else "false"
 
@@ -91,35 +143,39 @@ class SapHanaConnector(BaseConnector):
         resolved = AuthManager.resolve_config(config)
         normalized = dict(resolved)
 
-        normalized["host"] = (normalized.get("host") or normalized.get("address") or "").strip()
-        normalized["user"] = normalized.get("user") or normalized.get("username")
+        normalized["host"] = self._normalize_string(normalized.get("host") or normalized.get("address"), field="host")
+        normalized["user"] = self._normalize_string(normalized.get("user") or normalized.get("username"), field="user")
         normalized["password"] = normalized.get("password")
         normalized["port"] = int(normalized.get("port", 39015))
         normalized["connect_timeout"] = int(normalized.get("connect_timeout", self.timeout_seconds))
         normalized["communication_timeout"] = int(normalized.get("communication_timeout", max(30, self.timeout_seconds * 3)))
-        normalized["autocommit"] = bool(normalized.get("autocommit", False))
-        normalized["readonly"] = bool(normalized.get("readonly", True))
+        normalized["autocommit"] = self._parse_bool(normalized.get("autocommit"), default=False)
+        normalized["readonly"] = self._parse_bool(normalized.get("readonly"), default=True)
         normalized["discover_limit"] = max(1, min(int(normalized.get("discover_limit", self.DEFAULT_DISCOVER_LIMIT)), self.MAX_LIMIT))
-        normalized["current_schema"] = (normalized.get("current_schema") or normalized.get("currentSchema") or "").strip()
-        normalized["encrypt"] = bool(normalized.get("encrypt", normalized["port"] == 443))
-        normalized["ssl_validate_certificate"] = bool(normalized.get("ssl_validate_certificate", normalized["encrypt"]))
-        normalized["ssl_trust_store"] = normalized.get("ssl_trust_store") or normalized.get("sslTrustStore")
-        normalized["ssl_hostname_in_certificate"] = normalized.get("ssl_hostname_in_certificate") or normalized.get("sslHostNameInCertificate")
-        normalized["reconnect"] = bool(normalized.get("reconnect", True))
+        normalized["current_schema"] = self._normalize_identifier(normalized.get("current_schema") or normalized.get("currentSchema"), field="current_schema")
+        normalized["discover_schemas"] = self._normalize_schema_list(normalized.get("discover_schemas"))
+        normalized["encrypt"] = self._parse_bool(normalized.get("encrypt"), default=int(normalized["port"]) == 443)
+        normalized["ssl_validate_certificate"] = self._parse_bool(normalized.get("ssl_validate_certificate"), default=normalized["encrypt"])
+        normalized["ssl_trust_store"] = self._normalize_string(normalized.get("ssl_trust_store") or normalized.get("sslTrustStore"), field="ssl_trust_store")
+        normalized["ssl_hostname_in_certificate"] = self._normalize_string(normalized.get("ssl_hostname_in_certificate") or normalized.get("sslHostNameInCertificate"), field="ssl_hostname_in_certificate")
+        normalized["reconnect"] = self._parse_bool(normalized.get("reconnect"), default=True)
+        normalized["dry_run"] = self._parse_bool(normalized.get("dry_run"), default=False)
 
         self.require(normalized, ["host", "user", "password"])
+        if not self.SAFE_HOST_RE.fullmatch(normalized["host"]):
+            raise ConfigError("host contains unsupported characters")
         if normalized["port"] <= 0 or normalized["port"] > 65535:
             raise ConfigError("port must be between 1 and 65535")
         if normalized["connect_timeout"] <= 0:
             raise ConfigError("connect_timeout must be > 0")
         if normalized["communication_timeout"] <= 0:
             raise ConfigError("communication_timeout must be > 0")
-        if normalized["current_schema"] and not all(self.SAFE_IDENTIFIER_RE.fullmatch(part) for part in normalized["current_schema"].split(".")):
-            raise ConfigError("current_schema contains unsupported characters")
         if normalized["ssl_trust_store"] and not normalized["encrypt"]:
             raise ConfigError("ssl_trust_store requires encrypt=true")
         if normalized["ssl_validate_certificate"] and not normalized["encrypt"]:
             raise ConfigError("ssl_validate_certificate requires encrypt=true")
+        if normalized["ssl_hostname_in_certificate"] and not normalized["encrypt"]:
+            raise ConfigError("ssl_hostname_in_certificate requires encrypt=true")
         return normalized
 
     def _connection_kwargs(self, config: Dict[str, Any]) -> Dict[str, Any]:
@@ -235,7 +291,11 @@ class SapHanaConnector(BaseConnector):
         parts = value.split(".")
         if any(not part.strip() for part in parts):
             raise ConfigError("Identifier segments must be non-empty")
-        return ".".join('"' + part.replace('"', '""') + '"' for part in parts)
+        for part in parts:
+            stripped = part.strip()
+            if stripped != "*" and not self.SAFE_IDENTIFIER_RE.fullmatch(stripped):
+                raise ConfigError("Identifier contains unsupported characters")
+        return ".".join('"' + part.strip().replace('"', '""') + '"' for part in parts)
 
     def _build_select_query(self, query: Dict[str, Any]) -> Tuple[str, Sequence[Any], Dict[str, Any]]:
         table = query.get("table")
@@ -332,7 +392,12 @@ class SapHanaConnector(BaseConnector):
                 return self.ok(
                     source,
                     "raw",
-                    [{"dry_run": True, "sql_preview": sql, "row_count": 0}],
+                    [{
+                        "dry_run": True,
+                        "sql_preview": sql,
+                        "params_preview": list(params) if isinstance(params, (list, tuple)) else params,
+                        "row_count": 0,
+                    }],
                     {**metadata, "mode": f"{metadata.get('mode', 'sql')}_dry_run"},
                     time.time() - start,
                 )
@@ -348,11 +413,14 @@ class SapHanaConnector(BaseConnector):
                     records = self._rows_to_records(cur)
                 return records
 
+            log_event("info", "sap_hana.read.start", connector=self.connector_id, source=source, metadata=metadata)
             records, retry_meta = self.with_retry(_execute_read)
             result_metadata = {**metadata, **retry_meta, "row_count": len(records)}
+            log_event("info", "sap_hana.read.ok", connector=self.connector_id, source=source, metadata=result_metadata)
             return self.ok(source, "raw", records, result_metadata, time.time() - start)
         except Exception as exc:
             wrapped = self._classify_exception(exc)
+            log_event("error", "sap_hana.read.error", connector=self.connector_id, source=source, error=str(wrapped), code=getattr(wrapped, "code", "exception"))
             return self.fail(
                 source,
                 str(wrapped),
@@ -378,20 +446,25 @@ class SapHanaConnector(BaseConnector):
 
             def _run_test():
                 with self.client.cursor() as cur:
-                    cur.execute("SELECT CURRENT_USER AS CURRENT_USER, CURRENT_SCHEMA AS CURRENT_SCHEMA, CURRENT_UTCTIMESTAMP AS CURRENT_UTCTIMESTAMP FROM DUMMY")
+                    cur.execute(
+                        "SELECT CURRENT_USER AS CURRENT_USER, CURRENT_SCHEMA AS CURRENT_SCHEMA, CURRENT_UTCTIMESTAMP AS CURRENT_UTCTIMESTAMP FROM DUMMY"
+                    )
                     description = getattr(cur, "description", None) or []
                     row = cur.fetchone() if description else None
                 return row, description
 
+            log_event("info", "sap_hana.test.start", connector=self.connector_id, source=source)
             result, retry_meta = self.with_retry(_run_test)
             row, description = result
             if not row:
                 raise ReadError("Connection test did not return a row")
             columns = [d[0] for d in description]
             record = dict(zip(columns, row))
+            log_event("info", "sap_hana.test.ok", connector=self.connector_id, source=source, metadata=retry_meta)
             return self.ok(source, "raw", [record], retry_meta, time.time() - start)
         except Exception as exc:
             wrapped = self._classify_exception(exc)
+            log_event("error", "sap_hana.test.error", connector=self.connector_id, source=source, error=str(wrapped), code=getattr(wrapped, "code", "exception"))
             return self.fail(source, str(wrapped), time.time() - start, code=getattr(wrapped, "code", "exception"))
 
     def discover(self) -> list:
@@ -399,16 +472,24 @@ class SapHanaConnector(BaseConnector):
             return [
                 {
                     "type": "catalog_discovery",
-                    "hint": "Connect first to enumerate schemas, tables, views and columns from SYS.TABLES/SYS.TABLE_COLUMNS and SYS.VIEWS/SYS.VIEW_COLUMNS.",
+                    "hint": "Connect first to enumerate schemas, tables, views and columns from SYS.TABLES/SYS.TABLE_COLUMNS and SYS.VIEWS/SYS.VIEW_COLUMNS. Use discover_schemas to narrow scope when catalog permissions are limited.",
                     "default_limit": self.DEFAULT_DISCOVER_LIMIT,
                 }
             ]
 
         limit = int(self._connect_config.get("discover_limit", self.DEFAULT_DISCOVER_LIMIT))
-        sql = """
+        discover_schemas = list(self._connect_config.get("discover_schemas") or [])
+        schema_filter = ""
+        schema_params: List[Any] = []
+        if discover_schemas:
+            placeholders = ", ".join("?" for _ in discover_schemas)
+            schema_filter = f" AND base_schema IN ({placeholders})"
+            schema_params = discover_schemas
+
+        sql = f"""
             SELECT * FROM (
                 SELECT
-                    t.SCHEMA_NAME,
+                    t.SCHEMA_NAME AS base_schema,
                     t.TABLE_NAME AS OBJECT_NAME,
                     t.TABLE_TYPE AS OBJECT_TYPE,
                     c.COLUMN_NAME,
@@ -422,7 +503,7 @@ class SapHanaConnector(BaseConnector):
                 WHERE t.SCHEMA_NAME NOT IN ('SYS', '_SYS_STATISTICS', '_SYS_REPO', '_SYS_BI', '_SYS_BIC', '_SYS_XS', 'PUBLIC')
                 UNION ALL
                 SELECT
-                    v.SCHEMA_NAME,
+                    v.SCHEMA_NAME AS base_schema,
                     v.VIEW_NAME AS OBJECT_NAME,
                     'VIEW' AS OBJECT_TYPE,
                     c.COLUMN_NAME,
@@ -435,12 +516,13 @@ class SapHanaConnector(BaseConnector):
                  AND c.VIEW_NAME = v.VIEW_NAME
                 WHERE v.SCHEMA_NAME NOT IN ('SYS', '_SYS_STATISTICS', '_SYS_REPO', '_SYS_BI', '_SYS_BIC', '_SYS_XS', 'PUBLIC')
             ) catalog
-            ORDER BY SCHEMA_NAME, OBJECT_NAME, POSITION
+            WHERE 1 = 1{schema_filter}
+            ORDER BY base_schema, OBJECT_NAME, POSITION
             LIMIT ?
         """
         try:
             with self.client.cursor() as cur:
-                cur.execute(sql, (limit,))
+                cur.execute(sql, tuple(schema_params + [limit]))
                 rows = cur.fetchall()
             grouped: Dict[Tuple[str, str, str], Dict[str, Any]] = {}
             for schema_name, object_name, object_type, column_name, data_type_name, position, is_nullable in rows:
@@ -463,13 +545,23 @@ class SapHanaConnector(BaseConnector):
                             "nullable": str(is_nullable).upper() in {"TRUE", "YES"},
                         }
                     )
+            log_event(
+                "info",
+                "sap_hana.discover.ok",
+                connector=self.connector_id,
+                source=self._last_source,
+                metadata={"objects": len(grouped), "discover_limit": limit, "discover_schemas": discover_schemas or None},
+            )
             return list(grouped.values())
-        except Exception:
+        except Exception as exc:
+            wrapped = self._classify_exception(exc)
+            log_event("error", "sap_hana.discover.error", connector=self.connector_id, source=self._last_source, error=str(wrapped), code=getattr(wrapped, "code", "exception"))
             return [
                 {
                     "type": "catalog_discovery",
-                    "hint": "Discovery failed; verify permissions on SYS.TABLES, SYS.TABLE_COLUMNS, SYS.VIEWS and SYS.VIEW_COLUMNS.",
+                    "hint": "Discovery failed; verify permissions on SYS.TABLES, SYS.TABLE_COLUMNS, SYS.VIEWS and SYS.VIEW_COLUMNS, or narrow scope with discover_schemas.",
                     "default_limit": limit,
+                    "error": str(wrapped),
                 }
             ]
 

@@ -32,6 +32,8 @@ La integración se diseñó alrededor de lo que ServiceNow expone de forma más 
   - `table` / `record`
   - `describe` (campos vía `sys_dictionary`)
   - `tables` (tablas vía `sys_db_object`)
+  - `profiles` reutilizables con overrides por llamada
+  - metadata runtime-facing (`request_url`, `record_count`, `pages_fetched`, `table`, `scope`)
 - `discover`
   - preview de tablas
   - describe opcional para tablas configuradas en `discover_tables`

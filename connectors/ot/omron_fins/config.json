@@ -21,5 +21,8 @@
     "byte_order": "big",
     "max_retries": 2,
     "dry_run": false
-  }
+  },
+  "operational_notes": [
+    "Read/test/discover metadata now exposes preflight_summary, profile summaries and grouped query trace for runtime-facing diagnostics."
+  ]
 }

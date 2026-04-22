@@ -1,48 +1,38 @@
 # honeywell_experion
 
 - Category: plc
-- Status: implemented-v1-opcua-specialized
+- Status: implemented-locally-hardened
 - Runtime: python
 - Auth: credentials over OPC UA, with anonymous dry-run/lab support when the endpoint allows it
 - Recommended library: asyncua
 
 ## Summary
-This connector now implements the **most realistic local integration path for Honeywell Experion in this repo: northbound OPC UA**.
+This connector implements the most realistic local integration path for Honeywell Experion in this repo: **northbound OPC UA**.
 
-It is **not** a fake vendor SDK placeholder anymore.
-It is a specialized Honeywell-facing connector built on top of the repo's hardened OPC UA runtime, with explicit scope and guardrails.
+It is a specialized Honeywell-facing connector built on top of the hardened generic OPC UA runtime, with:
+- Experion-oriented config aliases
+- point-oriented read aliases
+- optional CSV/JSON point catalogs
+- metadata enrichment for returned records
+- honest scope boundaries
 
 ## Scope covered
 Covered:
 - Honeywell **Experion PKS / Experion LX / Experion server-class deployments** that expose a standard **OPC UA** endpoint
 - `connect`, `test`, `read`, `discover`
-- one-or-many point reads using:
-  - `node_id` / `node_ids`
-  - `tag` / `tags`
-  - `point_name` / `point_names`
-  - `point_id` / `point_ids`
-  - `profile`
+- reads via `node_id`, `tag`, `point_name`, `point_id`, `point_path` and plural variants
+- profiles using point-oriented aliases
 - retry/backoff and reconnect on transient failures
 - dry-run validation
 - bounded browse/discovery
-- sanitized logging and robust config validation
+- CSV/JSON point catalogs for `point_name -> node_id`, `point_path -> node_id`, alias resolution and richer metadata
 
 Not covered:
 - proprietary Honeywell engineering/admin APIs
-- historian-native APIs or report extraction
+- historian-native APIs
 - alarm/event APIs
 - writes/commands/subscriptions
-- any claim of validation against a real customer Experion environment from this local machine
-
-## Why this approach
-For this repo, the most defendable path is **standard OPC UA**, not an invented or inaccessible proprietary SDK path.
-
-Reasons:
-- this repo is already Python-first
-- `asyncua` is already a repo dependency
-- there is already a hardened generic OPC UA implementation to build on
-- OPC UA is the most realistic northbound integration surface for a local connector that can honestly support `connect/test/read/discover`
-- proprietary Honeywell paths would leave too much of the connector blocked on unavailable runtime/licensing details
+- fake claims of validation against a real customer Experion deployment
 
 ## Minimal config
 ```json
@@ -54,20 +44,11 @@ Reasons:
 }
 ```
 
-Using an explicit endpoint:
-```json
-{
-  "endpoint": "opc.tcp://experion-opcua.local:4840",
-  "username": "opcuser",
-  "password": "env:HONEYWELL_EXPERION_PASSWORD"
-}
-```
-
 ## Useful optional config
 ```json
 {
+  "endpoint": "opc.tcp://experion-opcua.local:4840",
   "experion_family": "experion_pks",
-  "integration_mode": "opcua",
   "site": "Plant-A",
   "system": "Experion-Cluster-1",
   "cluster": "ServerA",
@@ -77,60 +58,67 @@ Using an explicit endpoint:
   "certificate_path": "/path/to/client-cert.der",
   "private_key_path": "/path/to/client-key.pem",
   "server_certificate_path": "/path/to/server-cert.der",
-  "browse_root_node_ids": ["i=85"],
-  "browse_max_depth": 2,
-  "browse_max_children": 50,
-  "discover_max_nodes": 200,
-  "read_max_nodes": 100,
-  "dry_run": false,
+  "tag_catalog_path": "/data/honeywell-experion-points.csv",
+  "catalog_preview_limit": 50,
   "profiles": {
     "unit101": {
       "domain": "production",
       "point_names": [
-        "ns=2;s=Area1.Unit101.PV",
-        "ns=2;s=Area1.Unit101.MODE"
+        "Area1.Unit101.PV",
+        "Area1.Unit101.MODE"
       ]
     }
   }
 }
 ```
 
+## Catalog example
+```csv
+point_name,point_path,node_id,description,area,unit,controller,engineering_unit,aliases
+Area1.Unit101.PV,PlantA/Area1/Unit101/PV,ns=2;s=Area1.Unit101.PV,Process variable,Area1,Unit101,C200,bar,PV_ALIAS|POINT-101-PV
+Area1.Unit101.MODE,PlantA/Area1/Unit101/MODE,ns=2;s=Area1.Unit101.MODE,Mode,Area1,Unit101,C200,,MODE_ALIAS
+```
+
 ## Read examples
-Single point:
+Single point by alias:
 ```json
 {
-  "point_name": "ns=2;s=Area1.Unit101.PV"
+  "point_name": "PV_ALIAS"
 }
 ```
 
-Multiple points:
+By asset-like path:
 ```json
 {
-  "point_names": [
-    "ns=2;s=Area1.Unit101.PV",
-    "ns=2;s=Area1.Unit101.MODE"
-  ],
-  "domain": "production"
+  "point_path": "PlantA/Area1/Unit101/PV"
 }
 ```
 
-Profile:
+By profile:
 ```json
 {
   "profile": "unit101"
 }
 ```
 
-## Discover semantics
-`discover()` returns:
-- scope notes explaining exactly what family/path is covered
-- current configuration summary
-- a browse preview, either synthetic in dry-run or live from the OPC UA namespace
+## Result enrichment
+When a catalog is loaded, returned records can include:
+- `point_name`
+- `point_path`
+- `description`
+- `area`
+- `unit`
+- `controller`
+- `asset_path`
+- `point_type`
+- `engineering_unit`
+- `history_enabled`
+- `aliases`
 
-## Environment-dependent remainder
-The only intended pending work after local implementation is:
-- reachable real Experion OPC UA endpoint
-- real credentials / permissions
-- real certificates / trust-store setup
-- real namespace layout and point node ids
-- real deployed/licensed Experion edition and enabled interfaces
+## Real-world remainder
+Only environment-dependent validation remains pending:
+- a reachable real Experion OPC UA endpoint
+- real credentials and permissions
+- real certificates/trust-store setup
+- real namespace layout and point ids
+- actual licensed/deployed Experion variant and exposure model

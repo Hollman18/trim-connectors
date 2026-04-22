@@ -26,6 +26,7 @@
     "topic_metadata",
     "partition_metadata",
     "consumer_sample_reads",
+    "bootstrap_tcp_preflight",
     "partition_watermarks",
     "payload_decoding_utf8_base64_hex_auto",
     "ssl_transport",

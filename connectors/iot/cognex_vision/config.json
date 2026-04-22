@@ -35,6 +35,7 @@
     "jobs_path",
     "discover_paths",
     "discover_preview_limit",
+    "allow_absolute_urls",
     "default_result_record_path",
     "default_job_record_path",
     "default_status_record_path",

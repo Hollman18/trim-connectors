@@ -1,10 +1,18 @@
 {
   "connector_id": "abb_ac500",
-  "auth_type": "credentials",
+  "auth_type": "ip_port",
   "timeout_seconds": 10,
   "required_fields": [
-    "host",
-    "username",
-    "password"
+    "host"
+  ],
+  "optional_fields": [
+    "port",
+    "unit",
+    "address_base",
+    "byte_order",
+    "word_order",
+    "register_catalog_path",
+    "profiles",
+    "dry_run"
   ]
 }

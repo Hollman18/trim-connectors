@@ -236,6 +236,87 @@ class ModbusRtuConnector(BaseConnector):
         self.retry_policy.max_retries = max_retries
         self.retry_policy.total_time_budget_seconds = max(timeout_seconds, 1.0)
 
+    def _profile_summary(self) -> List[Dict[str, Any]]:
+        profiles = self._config.get("profiles", {})
+        summary: List[Dict[str, Any]] = []
+        for name in sorted(profiles.keys()):
+            profile = profiles[name]
+            defaults = dict(profile.get("defaults", {}))
+            summary.append({
+                "name": name,
+                "point_count": len(profile.get("points", [])),
+                "domain": defaults.get("domain", "raw"),
+                "unit": defaults.get("unit", self._config.get("unit", 1)),
+                "address_base": defaults.get("address_base", self._config.get("address_base", "zero")),
+            })
+        return summary
+
+    def _build_preflight_summary(self, mode: str) -> Dict[str, Any]:
+        config = self._config or {}
+        return {
+            "mode": mode,
+            "executed": True,
+            "transport": "serial_rtu",
+            "serial_port": config.get("port"),
+            "serial_url": config.get("serial_url"),
+            "unit": config.get("unit", 1),
+            "baudrate": config.get("baudrate", 9600),
+            "bytesize": config.get("bytesize", 8),
+            "parity": config.get("parity", "N"),
+            "stopbits": config.get("stopbits", 1),
+            "strict": config.get("strict", True),
+            "reconnect_on_timeout": config.get("reconnect_on_timeout", True),
+            "address_base": config.get("address_base", "zero"),
+            "default_byte_order": config.get("byte_order", "big"),
+            "default_word_order": config.get("word_order", "big"),
+            "timeout_seconds": config.get("timeout_seconds", self.timeout_seconds),
+            "max_retries": config.get("max_retries", self.max_retries),
+            "connected": bool(self.connected and self.client) if mode == "live" else bool(config.get("dry_run", False)),
+            "profile_count": len(config.get("profiles", {})),
+            "profiles_preview": self._profile_summary()[:5],
+            "limitations": [
+                "Modbus RTU does not expose register browse or automatic slave discovery here.",
+                "Real validation still depends on bus wiring, serial parameters, slave ID and vendor map.",
+            ],
+        }
+
+    def _single_query_trace(self, normalized: Dict[str, Any]) -> Dict[str, Any]:
+        return {
+            "mode": "single",
+            "requested": {
+                "function": normalized["function"],
+                "address": normalized["address"],
+                "count": normalized["count"],
+                "unit": normalized["unit"],
+                "datatype": normalized["datatype"],
+            },
+            "effective": {
+                "wire_address": normalized["wire_address"],
+                "address_base": normalized["address_base"],
+                "byte_order": normalized["byte_order"],
+                "word_order": normalized["word_order"],
+            },
+        }
+
+    def _points_query_trace(self, normalized: Dict[str, Any], groups: List[Dict[str, Any]]) -> Dict[str, Any]:
+        return {
+            "mode": "points",
+            "profile": normalized.get("profile"),
+            "point_names": [point["name"] for point in normalized["points"]],
+            "request_groups": [
+                {
+                    "function": group["function"],
+                    "unit": group["unit"],
+                    "address_base": group["address_base"],
+                    "wire_address_start": group["start"],
+                    "wire_address_end": group["end"] - 1,
+                    "count": group["count"],
+                    "points": [point["name"] for point in group["points"]],
+                }
+                for group in groups
+            ],
+        }
+
     def _disconnect_client(self) -> None:
         client = self.client
         self.client = None
@@ -882,6 +963,9 @@ class ModbusRtuConnector(BaseConnector):
                 **retry_meta,
                 "response_type": response_type,
                 "record_mode": "decoded_point" if len(records) == 1 else "block",
+                "record_count": len(records),
+                "query_trace": self._single_query_trace(normalized),
+                "preflight_summary": self._build_preflight_summary("dry_run" if normalized["dry_run"] else "live"),
             },
         )
 
@@ -931,6 +1015,9 @@ class ModbusRtuConnector(BaseConnector):
             "attempts": total_attempts,
             "retried": retried,
             "response_types": sorted(set(response_types)),
+            "record_count": len(records),
+            "query_trace": self._points_query_trace(normalized, groups),
+            "preflight_summary": self._build_preflight_summary("dry_run" if normalized["dry_run"] else "live"),
             **self._transport_metadata(source),
         }
         return self.ok(source, domain, records, metadata)
@@ -986,8 +1073,10 @@ class ModbusRtuConnector(BaseConnector):
                     {
                         "mode": "dry_run" if self._config.get("dry_run") else "live",
                         "profiles": sorted(self._config.get("profiles", {}).keys()),
+                        "profile_summaries": self._profile_summary(),
                         "default_byte_order": self._config.get("byte_order", "big"),
                         "default_word_order": self._config.get("word_order", "big"),
+                        "preflight_summary": self._build_preflight_summary("dry_run" if self._config.get("dry_run") else "live"),
                         **self._transport_metadata(source),
                     },
                     time.time() - start,
@@ -1053,7 +1142,12 @@ class ModbusRtuConnector(BaseConnector):
             {
                 "type": "profiles",
                 "available_profiles": sorted(self._config.get("profiles", {}).keys()),
+                "profile_summaries": self._profile_summary(),
                 "note": "Profiles provide validated named point lists but still depend on a known vendor register map.",
+            },
+            {
+                "type": "preflight",
+                "summary": self._build_preflight_summary("dry_run" if self._config.get("dry_run") else "live"),
             },
             {
                 "type": "decode_features",
@@ -1067,3 +1161,6 @@ class ModbusRtuConnector(BaseConnector):
                 "note": "Modbus RTU does not expose a native browse/register-map discovery API. Real discovery still depends on vendor documentation, known slave IDs, serial parameters and a validated register map.",
             },
         ]
+
+
+ModbusRTUConnector = ModbusRtuConnector

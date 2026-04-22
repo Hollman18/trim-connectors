@@ -186,8 +186,12 @@ class BacnetConnector(BaseConnector):
                     {
                         "mode": "dry_run",
                         "request_count": len(requests),
+                        "record_count": len(records),
                         "default_address": self.config.get("address"),
                         "profile": effective.get("profile"),
+                        "query_trace": self._query_trace(effective, requests),
+                        "preflight_summary": self._preflight_summary("dry_run"),
+                        "addressing": self._addressing_summary(),
                     },
                     time.time() - start,
                 )
@@ -207,9 +211,13 @@ class BacnetConnector(BaseConnector):
 
             metadata = {
                 "request_count": len(requests),
+                "record_count": len(records),
                 "successful_reads": len(records),
                 "failed_reads": len(issues),
                 "default_address": self.config.get("address"),
+                "query_trace": self._query_trace(effective, requests),
+                "preflight_summary": self._preflight_summary("live"),
+                "addressing": self._addressing_summary(),
             }
             if effective.get("profile"):
                 metadata["profile"] = effective["profile"]
@@ -247,7 +255,12 @@ class BacnetConnector(BaseConnector):
                         "local_address": self.config.get("local_address"),
                         "device_id": self.config.get("device_id"),
                     }],
-                    {"mode": "dry_run", "protocol": "bacnet_ip"},
+                    {
+                        "mode": "dry_run",
+                        "protocol": "bacnet_ip",
+                        "addressing": self._addressing_summary(),
+                        "preflight_summary": self._preflight_summary("dry_run"),
+                    },
                     time.time() - start,
                 )
 
@@ -268,7 +281,12 @@ class BacnetConnector(BaseConnector):
                     "discovered_device_count": len(devices),
                     "device_id": self.config.get("device_id"),
                 }],
-                {"protocol": "bacnet_ip", "devices_preview": devices[:5]},
+                {
+                    "protocol": "bacnet_ip",
+                    "devices_preview": devices[:5],
+                    "addressing": self._addressing_summary(),
+                    "preflight_summary": self._preflight_summary("live"),
+                },
                 time.time() - start,
             )
         except Exception as exc:
@@ -281,6 +299,7 @@ class BacnetConnector(BaseConnector):
             "type": "notes",
             "source": source,
             "transport": "BACnet/IP",
+            "addressing": self._addressing_summary(),
             "relation": [
                 "This connector intentionally targets BACnet/IP over UDP for device discovery and generic ReadProperty operations.",
                 "It does not claim coverage for BACnet MS/TP, BBMD/router management, writes, subscriptions or the full BACnet service surface.",
@@ -296,6 +315,7 @@ class BacnetConnector(BaseConnector):
                 "device_id": self.config.get("device_id"),
                 "discover_timeout_seconds": self.config.get("discover_timeout_seconds"),
                 "discover_max_devices": self.config.get("discover_max_devices"),
+                "preflight_summary": self._preflight_summary("dry_run" if self.config.get("dry_run") else "live"),
             })
         if not self.connected:
             return items
@@ -307,7 +327,11 @@ class BacnetConnector(BaseConnector):
                     {"device_id": 1001, "address": self.config.get("address"), "object_name": "AHU-1", "vendor_name": "Example Vendor", "model_name": "Example BACnet Controller"},
                     {"device_id": 1002, "address": "192.168.1.41:47808", "object_name": "Boiler-1", "vendor_name": "Example Vendor", "model_name": "Example Router/Controller"},
                 ],
-                "metadata": {"mode": "dry_run", "discover_enrich_properties": self.config.get("discover_enrich_properties", self.DEFAULT_DISCOVER_ENRICH_PROPERTIES)},
+                "metadata": {
+                    "mode": "dry_run",
+                    "discover_enrich_properties": self.config.get("discover_enrich_properties", self.DEFAULT_DISCOVER_ENRICH_PROPERTIES),
+                    "preflight_summary": self._preflight_summary("dry_run"),
+                },
             })
             return items
 
@@ -329,6 +353,7 @@ class BacnetConnector(BaseConnector):
                     "count": len(enriched),
                     "discover_timeout_seconds": self.config.get("discover_timeout_seconds"),
                     "discover_enrich_properties": self.config.get("discover_enrich_properties", self.DEFAULT_DISCOVER_ENRICH_PROPERTIES),
+                    "preflight_summary": self._preflight_summary("live"),
                 },
             })
             return items
@@ -338,6 +363,42 @@ class BacnetConnector(BaseConnector):
     def _build_client(self, config: Dict[str, Any]):
         factory = self.client_factory or BacnetLiveClient
         return factory(config)
+
+    def _preflight_summary(self, mode: str) -> Dict[str, Any]:
+        return {
+            "mode": mode,
+            "executed": True,
+            "transport": "bacnet_ip",
+            "connected": bool(self.connected and self.client) if mode == "live" else bool(self.config.get("dry_run", False)),
+            "address": self.config.get("address"),
+            "local_address": self.config.get("local_address"),
+            "device_id": self.config.get("device_id"),
+            "discover_timeout_seconds": self.config.get("discover_timeout_seconds"),
+            "discover_max_devices": self.config.get("discover_max_devices"),
+            "read_max_requests": self.config.get("read_max_requests"),
+            "limitations": [
+                "Coverage is intentionally limited to BACnet/IP discovery and generic property reads.",
+                "Real validation still depends on reachable BACnet/IP devices and network behavior.",
+            ],
+        }
+
+    def _addressing_summary(self) -> Dict[str, Any]:
+        return {
+            "transport": "udp",
+            "protocol": "bacnet_ip",
+            "target_address": self.config.get("address"),
+            "local_address": self.config.get("local_address"),
+            "device_id": self.config.get("device_id"),
+            "discover_address": self.config.get("discover_address"),
+            "use_target_for_discovery": self.config.get("use_target_for_discovery"),
+        }
+
+    def _query_trace(self, query: Dict[str, Any], requests: List[Dict[str, Any]]) -> Dict[str, Any]:
+        return {
+            "profile": query.get("profile"),
+            "request_count": len(requests),
+            "requests": [self._public_request(request) for request in requests[:20]],
+        }
 
     def _ensure_connected(self) -> None:
         if not self.connected or self.client is None:

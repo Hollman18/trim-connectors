@@ -53,6 +53,8 @@ class FakeObjectProxy:
             return [{"id": 7, "name": "Agrolait"}]
         if call["method"] == "search_count":
             return 19
+        if call["method"] == "search":
+            return [7, 9]
         if call["method"] == "read":
             return [{"id": call["args"][0][0], "name": "SO001"}]
         if call["method"] == "fields_get":
@@ -172,6 +174,25 @@ class TestOdooConnector(unittest.TestCase):
         validate_payload(payload)
         self.assertEqual(payload["data"]["records"][0]["count"], 19)
         self.assertEqual(payload["data"]["metadata"]["count"], 19)
+
+    def test_read_search_maps_ids_and_exposes_request_metadata(self):
+        with patch.object(OdooConnector, "_build_server_proxy", side_effect=self._proxy_factory):
+            self.assertTrue(self.connector.connect({
+                "base_url": "https://mycompany.odoo.com",
+                "database": "mycompany",
+                "username": "admin",
+                "password": "secret",
+            }))
+        payload = self.connector.read({
+            "mode": "search",
+            "model": "res.partner",
+            "domain": [["customer_rank", ">", 0]],
+            "limit": 3,
+        })
+        self.assertEqual(payload["status"], "ok")
+        validate_payload(payload)
+        self.assertEqual(payload["data"]["records"][0], {"id": 7})
+        self.assertEqual(payload["data"]["metadata"]["request"]["method"], "search")
 
     def test_read_fields_get(self):
         with patch.object(OdooConnector, "_build_server_proxy", side_effect=self._proxy_factory):

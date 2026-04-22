@@ -456,7 +456,7 @@ class DLMSCosemConnector(BaseConnector):
 
             if effective.get("dry_run"):
                 records = [self._dry_run_record(item, index=index + 1) for index, item in enumerate(requests)]
-                return self.ok(source, domain, records, {"mode": "dry_run", "transport": self.config.get("transport"), "request_count": len(requests), "profile": effective.get("profile")}, time.time() - start)
+                return self.ok(source, domain, records, {"mode": "dry_run", "transport": self.config.get("transport"), "request_count": len(requests), "record_count": len(records), "profile": effective.get("profile"), "session": self._session_summary(), "addressing": self._query_trace(requests), "preflight_summary": self._preflight_summary()}, time.time() - start)
 
             self._ensure_connected()
             payloads = self._read_with_reconnect(requests)
@@ -471,11 +471,15 @@ class DLMSCosemConnector(BaseConnector):
             metadata = {
                 "transport": self.config.get("transport"),
                 "request_count": len(requests),
+                "record_count": len(records),
                 "successful_reads": len(records),
                 "failed_reads": len(issues),
                 "profile": effective.get("profile"),
                 "auth_mode": self.config.get("auth_mode"),
                 "use_get_many": bool(self.config.get("use_get_many", True)),
+                "session": self._session_summary(),
+                "addressing": self._query_trace(requests),
+                "preflight_summary": self._preflight_summary(),
             }
             elapsed = time.time() - start
             if records and issues:
@@ -494,10 +498,10 @@ class DLMSCosemConnector(BaseConnector):
         source = self._last_source or self.source(source_type="meter", vendor="generic", extra={"protocol": "dlms_cosem"})
         try:
             if self.config.get("dry_run"):
-                return self.ok(source, "raw", [{"test": "configured", "transport": self.config.get("transport"), "target": self.config.get("host") or self.config.get("serial_port"), "auth_mode": self.config.get("auth_mode")}], {"mode": "dry_run", "profiles": sorted(self.config.get("profiles", {}).keys())}, time.time() - start)
+                return self.ok(source, "raw", [{"test": "configured", "transport": self.config.get("transport"), "target": self.config.get("host") or self.config.get("serial_port"), "auth_mode": self.config.get("auth_mode")}], {"mode": "dry_run", "profiles": sorted(self.config.get("profiles", {}).keys()), "session": self._session_summary(), "preflight_summary": self._preflight_summary()}, time.time() - start)
             self._ensure_connected()
             health = self.client.ping(self.config.get("test_point"))
-            return self.ok(source, "raw", [{"test": "connected", "transport": self.config.get("transport"), "target": self.config.get("host") or self.config.get("serial_port"), "auth_mode": self.config.get("auth_mode"), "health": health.get("status", "ok")}], {"protocol": "dlms_cosem", "health": self._sanitize_for_log(health)}, time.time() - start)
+            return self.ok(source, "raw", [{"test": "connected", "transport": self.config.get("transport"), "target": self.config.get("host") or self.config.get("serial_port"), "auth_mode": self.config.get("auth_mode"), "health": health.get("status", "ok")}], {"protocol": "dlms_cosem", "health": self._sanitize_for_log(health), "session": self._session_summary(), "preflight_summary": self._preflight_summary()}, time.time() - start)
         except Exception as exc:
             error = self._error_payload(exc)
             return self.fail(source, error["message"], time.time() - start, code=error["code"], details=error["details"])
@@ -547,6 +551,23 @@ class DLMSCosemConnector(BaseConnector):
             ],
         })
         items.append({"type": "profiles", "available_profiles": sorted(self.config.get("profiles", {}).keys()) if self.config else [], "note": "Profiles are the safest way to package validated OBIS lists per meter model."})
+        items.append({
+            "type": "session_semantics",
+            "source": source,
+            "transport": self.config.get("transport") if self.config else "tcp",
+            "addressing": {
+                "client_logical_address": self.config.get("client_logical_address") if self.config else 16,
+                "server_logical_address": self.config.get("server_logical_address") if self.config else 1,
+                "server_physical_address": self.config.get("server_physical_address") if self.config else None,
+                "point_identity": ["interface/class_id", "obis", "attribute"],
+            },
+            "read_semantics": [
+                "Semantic meaning still depends on the meter companion standard and vendor OBIS profile.",
+                "Scaler and engineering_unit are caller metadata hints unless validated against a real meter object definition.",
+                "Gateway mode means HDLC over TCP socket bridging, not a vendor fleet-management API.",
+            ],
+        })
+        items.append({"type": "preflight_summary", "source": source, **self._preflight_summary()})
         if self.config.get("dry_run"):
             items.append({"type": "dry_run_preview", "items": [self._dry_run_record({"name": "meter_clock", "obis": "0.0.1.0.0.255", "interface": "clock", "class_id": 8, "attribute": 2, "domain": "raw", "scaler": 1.0, "offset": 0.0, "engineering_unit": None}, index=1), self._dry_run_record({"name": "energy_import_total", "obis": "1.0.1.8.0.255", "interface": "register", "class_id": 3, "attribute": 2, "domain": "energy", "scaler": 1.0, "offset": 0.0, "engineering_unit": "kWh"}, index=2)]})
         elif self.connected and self.client and hasattr(self.client, "list_association_objects"):
@@ -555,6 +576,41 @@ class DLMSCosemConnector(BaseConnector):
             except Exception as exc:
                 items.append({"type": "association_view", "error": self._error_payload(exc)})
         return items
+
+
+    def _session_summary(self) -> Dict[str, Any]:
+        return {
+            "transport": self.config.get("transport"),
+            "target": self.config.get("host") or self.config.get("serial_port"),
+            "port": self.config.get("port"),
+            "auth_mode": self.config.get("auth_mode"),
+            "client_logical_address": self.config.get("client_logical_address"),
+            "server_logical_address": self.config.get("server_logical_address"),
+            "server_physical_address": self.config.get("server_physical_address"),
+            "use_get_many": bool(self.config.get("use_get_many", True)),
+            "connected": bool(self.connected),
+            "dry_run": bool(self.config.get("dry_run", False)),
+        }
+
+    def _preflight_summary(self) -> Dict[str, Any]:
+        return {
+            "mode": "config_only" if not self.connected or self.config.get("dry_run") else "association_open",
+            "dependency_runtime": "dlms-cosem library plus transport-specific runtime access required for live sessions",
+            "dependency_available": hasattr(self.client, "read_points") if self.client and not isinstance(self.client, dict) else bool(self.config.get("dry_run")),
+            "addressing_ready": bool(self.config.get("client_logical_address") is not None and self.config.get("server_logical_address") is not None),
+            "security_ready": self.config.get("auth_mode") != "hls_gmac" or bool(self.config.get("encryption_key_hex") and self.config.get("authentication_key_hex") and self.config.get("client_system_title_hex")),
+            "known_profiles": sorted(self.config.get("profiles", {}).keys()),
+        }
+
+    def _query_trace(self, requests: List[Dict[str, Any]]) -> Dict[str, Any]:
+        return {
+            "request_count": len(requests),
+            "obis": [str(item["obis"]) for item in requests],
+            "interfaces": sorted({str(item["interface"]) for item in requests}),
+            "class_ids": sorted({int(item["class_id"]) for item in requests}),
+            "attributes": sorted({int(item["attribute"]) for item in requests}),
+            "named_points": [item["name"] for item in requests],
+        }
 
     def _normalize_config(self, config: dict) -> Dict[str, Any]:
         normalized = dict(config or {})

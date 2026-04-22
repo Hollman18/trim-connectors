@@ -41,6 +41,7 @@
     "record_path",
     "metadata_path",
     "include_response_headers",
+    "max_pages",
     "binary_encoding",
     "text_truncate_at",
     "binary_preview_bytes",

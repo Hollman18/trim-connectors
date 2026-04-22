@@ -323,6 +323,7 @@ class RabbitMQConnector(BaseConnector):
     def _read_get(self, query: Dict[str, Any], source: Dict[str, Any], start: float) -> dict:
         records: List[dict] = []
         empty_polls = 0
+        release_actions: List[dict] = []
         for _idx in range(query["max_messages"]):
             result, retry_meta = self.with_retry(lambda: self._channel.basic_get(queue=query["queue"], auto_ack=query["auto_ack"]))
             method, properties, body = result
@@ -330,6 +331,7 @@ class RabbitMQConnector(BaseConnector):
                 empty_polls += 1
                 break
             records.append(self._message_to_record(method, properties, body, query["payload_encoding"], retry_meta))
+            release_actions.append(self._release_sampled_message(method, auto_ack=query["auto_ack"], requeue_on_nack=query["requeue_on_nack"]))
         metadata = {
             "operation": "get",
             "queue": query["queue"],
@@ -338,12 +340,28 @@ class RabbitMQConnector(BaseConnector):
             "empty_polls": empty_polls,
             "auto_ack": query["auto_ack"],
             "requeue_on_nack": query["requeue_on_nack"],
+            "message_release_actions": release_actions,
         }
         if records and len(records) >= query["max_messages"]:
             return self.ok(source, "raw", records, metadata, time.time() - start)
         if records:
             return self.partial(source, "raw", records, metadata, time.time() - start, error={"code": "read_partial", "message": "Queue returned fewer messages than requested", "details": metadata})
         return self.fail(source, "No RabbitMQ messages available in queue", time.time() - start, code="read_empty", details=metadata)
+
+    def _release_sampled_message(self, method: Any, *, auto_ack: bool, requeue_on_nack: bool) -> Dict[str, Any]:
+        delivery_tag = getattr(method, "delivery_tag", None)
+        if auto_ack or delivery_tag is None:
+            return {"delivery_tag": delivery_tag, "action": "auto_ack" if auto_ack else "none"}
+        if hasattr(self._channel, "basic_nack"):
+            self._channel.basic_nack(delivery_tag=delivery_tag, multiple=False, requeue=requeue_on_nack)
+            return {"delivery_tag": delivery_tag, "action": "nack", "requeue": requeue_on_nack}
+        if hasattr(self._channel, "basic_reject"):
+            self._channel.basic_reject(delivery_tag=delivery_tag, requeue=requeue_on_nack)
+            return {"delivery_tag": delivery_tag, "action": "reject", "requeue": requeue_on_nack}
+        raise ReadError(
+            "RabbitMQ channel does not support releasing sampled messages when auto_ack=false",
+            details={"delivery_tag": delivery_tag, "requeue_on_nack": requeue_on_nack},
+        )
 
     def _read_queue_info(self, query: Dict[str, Any], source: Dict[str, Any], start: float) -> dict:
         result, retry_meta = self.with_retry(lambda: self._channel.queue_declare(queue=query["queue"], passive=True))
@@ -462,6 +480,8 @@ class RabbitMQConnector(BaseConnector):
             raise ConfigError("queue is required for the selected read mode")
         if normalized["mode"] == "exchange" and not normalized["exchange"]:
             raise ConfigError("exchange is required for the selected read mode")
+        if normalized["mode"] != "get" and not normalized["auto_ack"]:
+            raise ConfigError("auto_ack=false is only supported for mode=get")
         return normalized
 
     def _load_sdk(self) -> Any:

@@ -129,6 +129,24 @@ class TestRedisConnector(unittest.TestCase):
 
         self.assertTrue(ok)
         self.assertEqual(factory.from_url_calls[0][0], "redis://redis.internal:6379/0")
+        self.assertEqual(self.connector._last_source["host"], "redis.internal")
+        self.assertEqual(self.connector._last_source["transport"], "url")
+        self.assertEqual(self.connector._last_source["db"], 0)
+
+    def test_connect_redacts_credentials_from_url_source_metadata(self):
+        client = FakeRedisClient()
+        factory = FakeRedisFactory(client)
+        fake_module = types.SimpleNamespace(Redis=factory)
+
+        with patch("importlib.import_module", return_value=fake_module):
+            ok = self.connector.connect({"url": "rediss://trim_reader:secret@redis.internal:6380/5"})
+
+        self.assertTrue(ok)
+        self.assertEqual(self.connector._last_source["host"], "redis.internal")
+        self.assertEqual(self.connector._last_source["port"], 6380)
+        self.assertEqual(self.connector._last_source["db"], 5)
+        self.assertTrue(self.connector._last_source["ssl"])
+        self.assertEqual(self.connector._last_source["transport"], "url")
 
     def test_connect_rejects_host_plus_url(self):
         ok = self.connector.connect({"host": "redis.internal", "url": "redis://redis.internal:6379/0"})
@@ -319,6 +337,10 @@ class TestRedisConnector(unittest.TestCase):
         self.assertEqual(len(items), 2)
         self.assertEqual(items[0]["stream"], "streams:line1")
         self.assertEqual(items[0]["groups"][0]["name"], "trim-readers")
+        self.assertEqual(items[0]["group_count"], 1)
+        self.assertEqual(items[0]["consumer_count"], 2)
+        self.assertEqual(items[0]["first_entry"]["stream"], "streams:line1")
+        self.assertEqual(items[0]["last_entry"]["id"], "1710000001000-0")
         self.assertEqual(items[1]["length"], 5)
 
 

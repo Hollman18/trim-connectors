@@ -28,7 +28,11 @@
     "backend_delegation",
     "structured_logging",
     "retry_inherited_from_backend",
-    "sanitized_output"
+    "sanitized_output",
+    "preflight_summary_metadata",
+    "query_trace_metadata",
+    "addressing_topology_metadata",
+    "mapping_mode_guardrails"
   ],
   "domains": [
     "raw",
@@ -41,6 +45,7 @@
     "Implements indirect PROFINET access through a gateway northbound interface, not native universal PROFINET IO communication.",
     "Primary supported northbound paths are OPC UA and Modbus TCP, selected with gateway_protocol and delegated to the hardened backend connector implementations.",
     "The connector explicitly marks access as indirect/gateway-based so consumers do not confuse it with native PROFINET stack support.",
-    "Remaining uncertainty is limited to the actual gateway, network reachability, credentials/certificates and real tags/registers/nodes exported by that gateway."
+    "Remaining uncertainty is limited to the actual gateway, network reachability, credentials/certificates and real tags/registers/nodes exported by that gateway.",
+    "Runtime-facing metadata now includes preflight_summary, query_trace, addressing and topology hints so downstream agents can trace gateway semantics honestly."
   ]
 }

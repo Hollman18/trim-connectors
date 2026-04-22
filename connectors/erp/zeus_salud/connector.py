@@ -4,8 +4,9 @@ import json
 import os
 import time
 import xml.etree.ElementTree as ET
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
+from core.auth_manager import AuthManager
 from core.base_connector import BaseConnector
 from core.errors import ConfigError, DiscoverError, ReadError
 
@@ -18,6 +19,8 @@ class ZeusSaludConnector(BaseConnector):
     max_retries = 1
 
     SUPPORTED_EXTENSIONS = {".json", ".xml"}
+    DEFAULT_FILE_LIMIT = 25
+    MAX_FILE_LIMIT = 500
 
     def __init__(self) -> None:
         super().__init__()
@@ -26,10 +29,12 @@ class ZeusSaludConnector(BaseConnector):
     def connect(self, config: dict) -> bool:
         try:
             normalized = self._normalize_config(config)
+            preflight = self._build_preflight(normalized["export_path"], normalized["recursive"], normalized["file_limit"], allow_missing=normalized.get("dry_run", False))
             self.config = normalized
             self.client = {
                 "export_path": normalized["export_path"],
                 "mode": normalized["mode"],
+                "preflight": preflight,
             }
             self.source(
                 host=normalized["export_path"],
@@ -40,19 +45,6 @@ class ZeusSaludConnector(BaseConnector):
                     "integration_surface": normalized["mode"],
                 },
             )
-            if normalized.get("dry_run"):
-                self.connected = True
-                return True
-
-            export_path = normalized["export_path"]
-            if not os.path.exists(export_path):
-                raise ConfigError(f"export_path does not exist: {export_path}")
-            if os.path.isfile(export_path):
-                self._validate_supported_file(export_path)
-            else:
-                files = self._collect_candidate_files(export_path, normalized["recursive"], normalized["file_limit"])
-                if not files:
-                    raise ConfigError("export_path does not contain supported .json or .xml export files")
             self.connected = True
             return True
         except Exception:
@@ -72,6 +64,7 @@ class ZeusSaludConnector(BaseConnector):
             if not self.connected:
                 return self.fail(source, message="Not connected", code="not_connected", elapsed_seconds=time.time() - start)
 
+            preflight = self._current_preflight()
             if self.config.get("dry_run"):
                 return self.ok(
                     source,
@@ -81,8 +74,12 @@ class ZeusSaludConnector(BaseConnector):
                         "mode": self.config["mode"],
                         "export_path": self.config["export_path"],
                         "surface": "Zeus Salud export / RIPS-FEV support file",
+                        "supported_extensions": sorted(self.SUPPORTED_EXTENSIONS),
                     }],
-                    {"mode": "dry_run"},
+                    {
+                        "mode": "dry_run",
+                        "preflight": preflight,
+                    },
                     time.time() - start,
                 )
 
@@ -95,6 +92,7 @@ class ZeusSaludConnector(BaseConnector):
                 "format": parsed["format"],
                 "document_kind": parsed["document_kind"],
                 "invoice_number": parsed["invoice_number"],
+                "transaction_id": parsed["transaction_id"],
                 "users_count": parsed["users_count"],
                 "services_count": parsed["services_count"],
             }
@@ -106,6 +104,7 @@ class ZeusSaludConnector(BaseConnector):
                     "files_detected": len(files),
                     "surface": "file_export",
                     "scope": "Zeus Salud RIPS/FEV exports",
+                    "preflight": preflight,
                 },
                 time.time() - start,
             )
@@ -120,6 +119,7 @@ class ZeusSaludConnector(BaseConnector):
                 return self.fail(source, message="Not connected", code="not_connected", elapsed_seconds=time.time() - start)
 
             effective = self._normalize_query(query)
+            request_summary = self._request_summary(effective)
             if effective.get("dry_run"):
                 return self.ok(
                     source,
@@ -128,35 +128,48 @@ class ZeusSaludConnector(BaseConnector):
                         "mode": effective["mode"],
                         "path": effective["path"],
                         "include_raw": effective["include_raw"],
+                        "result": "ok",
                     }],
-                    {"mode": "dry_run"},
+                    {
+                        "mode": "dry_run",
+                        "request": request_summary,
+                        "preflight": self._build_preflight(effective["path"], effective["recursive"], effective["file_limit"], allow_missing=True),
+                    },
                     time.time() - start,
                 )
 
             files = self._resolve_files(effective["path"], effective["recursive"], effective["file_limit"])
             records: List[dict] = []
+            file_summaries: List[dict] = []
+            format_counts: Dict[str, int] = {}
+            document_kind_counts: Dict[str, int] = {}
+
             for file_path in files:
                 parsed = self._parse_export_file(file_path, include_raw=effective["include_raw"])
-                if effective["mode"] == "summary":
-                    records.append({
-                        "file": file_path,
-                        "format": parsed["format"],
-                        "document_kind": parsed["document_kind"],
-                        "invoice_number": parsed["invoice_number"],
-                        "transaction_id": parsed["transaction_id"],
-                        "users_count": parsed["users_count"],
-                        "services_count": parsed["services_count"],
-                        "detected_keys": parsed["detected_keys"],
-                    })
-                else:
-                    records.append(parsed)
+                if not self._matches_filters(parsed, effective):
+                    continue
+                format_counts[parsed["format"]] = format_counts.get(parsed["format"], 0) + 1
+                document_kind_counts[parsed["document_kind"]] = document_kind_counts.get(parsed["document_kind"], 0) + 1
+                file_summaries.append({
+                    "file": file_path,
+                    "format": parsed["format"],
+                    "document_kind": parsed["document_kind"],
+                    "invoice_number": parsed["invoice_number"],
+                    "transaction_id": parsed["transaction_id"],
+                })
+                records.append(self._summarize_record(parsed) if effective["mode"] == "summary" else parsed)
 
             metadata = {
-                "files_read": len(files),
+                "files_scanned": len(files),
+                "files_matched": len(records),
                 "mode": effective["mode"],
                 "surface": "file_export",
                 "product": "Zeus Salud",
                 "integration_scope": "Read-only parsing of Zeus Salud export artifacts for RIPS/FEV workflows; no live API, DB writeback or transaction posting.",
+                "request": request_summary,
+                "formats": format_counts,
+                "document_kinds": document_kind_counts,
+                "matched_files": file_summaries,
             }
             return self.ok(source, "raw", records, metadata, time.time() - start)
         except Exception as exc:
@@ -176,6 +189,17 @@ class ZeusSaludConnector(BaseConnector):
                 "Real-environment validation is still pending against customer-produced Zeus Salud exports.",
             ],
         }]
+        if self.config:
+            items.append({
+                "type": "configuration",
+                "source": source,
+                "export_path": self.config.get("export_path"),
+                "mode": self.config.get("mode"),
+                "recursive": self.config.get("recursive"),
+                "file_limit": self.config.get("file_limit"),
+                "dry_run": self.config.get("dry_run"),
+                "supported_extensions": sorted(self.SUPPORTED_EXTENSIONS),
+            })
         if not self.connected:
             return items
         if self.config.get("dry_run"):
@@ -183,32 +207,42 @@ class ZeusSaludConnector(BaseConnector):
                 "type": "dry_run",
                 "export_path": self.config.get("export_path"),
                 "supported_extensions": sorted(self.SUPPORTED_EXTENSIONS),
+                "preflight": self._current_preflight(),
             })
             return items
         try:
             files = self._resolve_files(self.config["export_path"], self.config["recursive"], self.config["file_limit"])
             preview = []
+            format_counts: Dict[str, int] = {}
+            document_kind_counts: Dict[str, int] = {}
             for file_path in files[: min(5, len(files))]:
                 parsed = self._parse_export_file(file_path)
+                format_counts[parsed["format"]] = format_counts.get(parsed["format"], 0) + 1
+                document_kind_counts[parsed["document_kind"]] = document_kind_counts.get(parsed["document_kind"], 0) + 1
                 preview.append({
                     "file": file_path,
                     "format": parsed["format"],
                     "document_kind": parsed["document_kind"],
                     "invoice_number": parsed["invoice_number"],
+                    "transaction_id": parsed["transaction_id"],
                     "users_count": parsed["users_count"],
+                    "services_count": parsed["services_count"],
                 })
             items.append({
                 "type": "files",
                 "count": len(files),
                 "supported_extensions": sorted(self.SUPPORTED_EXTENSIONS),
+                "format_counts": format_counts,
+                "document_kind_counts": document_kind_counts,
                 "preview": preview,
+                "preflight": self._current_preflight(),
             })
             return items
         except Exception as exc:
             raise DiscoverError(str(exc), details=self._error_details(exc))
 
     def _normalize_config(self, config: Dict[str, Any]) -> Dict[str, Any]:
-        normalized = dict(config or {})
+        normalized = AuthManager.resolve_config(dict(config or {}))
         export_path = str(normalized.get("export_path") or "").strip()
         if not export_path:
             raise ConfigError("export_path is required")
@@ -217,28 +251,33 @@ class ZeusSaludConnector(BaseConnector):
             raise ConfigError("mode must be one of: auto, json_bundle, xml_bundle")
         normalized["export_path"] = export_path
         normalized["mode"] = mode
-        normalized["recursive"] = bool(normalized.get("recursive", True))
-        normalized["file_limit"] = int(normalized.get("file_limit", 25))
-        normalized["dry_run"] = bool(normalized.get("dry_run", False))
+        normalized["recursive"] = self._coerce_bool(normalized.get("recursive", True), field="recursive")
+        normalized["file_limit"] = self._coerce_int(normalized.get("file_limit", self.DEFAULT_FILE_LIMIT), field="file_limit", minimum=1, maximum=self.MAX_FILE_LIMIT)
+        normalized["dry_run"] = self._coerce_bool(normalized.get("dry_run", False), field="dry_run")
         return normalized
 
     def _normalize_query(self, query: Dict[str, Any]) -> Dict[str, Any]:
-        effective = dict(query or {})
+        effective = AuthManager.resolve_config(dict(query or {}))
         effective["path"] = str(effective.get("path") or self.config.get("export_path") or "").strip()
         if not effective["path"]:
             raise ConfigError("path is required")
         effective["mode"] = str(effective.get("mode") or "summary").strip().lower()
         if effective["mode"] not in {"summary", "full"}:
             raise ConfigError("read mode must be one of: summary, full")
-        effective["recursive"] = bool(effective.get("recursive", self.config.get("recursive", True)))
-        effective["file_limit"] = int(effective.get("file_limit", self.config.get("file_limit", 25)))
-        effective["include_raw"] = bool(effective.get("include_raw", False))
-        effective["dry_run"] = bool(effective.get("dry_run", False))
+        effective["recursive"] = self._coerce_bool(effective.get("recursive", self.config.get("recursive", True)), field="recursive")
+        effective["file_limit"] = self._coerce_int(effective.get("file_limit", self.config.get("file_limit", self.DEFAULT_FILE_LIMIT)), field="file_limit", minimum=1, maximum=self.MAX_FILE_LIMIT)
+        effective["include_raw"] = self._coerce_bool(effective.get("include_raw", False), field="include_raw")
+        effective["dry_run"] = self._coerce_bool(effective.get("dry_run", False), field="dry_run")
+        effective["format"] = self._normalize_optional_choice(effective.get("format"), field="format", allowed={"json", "xml"})
+        effective["document_kind"] = self._normalize_optional_string(effective.get("document_kind"))
+        effective["invoice_number"] = self._normalize_optional_string(effective.get("invoice_number"))
+        effective["transaction_id"] = self._normalize_optional_string(effective.get("transaction_id"))
+        effective["contains_key"] = self._normalize_optional_string(effective.get("contains_key") or effective.get("contains_tag"))
         return effective
 
     def _resolve_files(self, path: str, recursive: bool, file_limit: int) -> List[str]:
         if not os.path.exists(path):
-            raise ReadError(f"path does not exist: {path}")
+            raise ReadError(f"path does not exist: {path}", details={"path": path})
         if os.path.isfile(path):
             self._validate_supported_file(path)
             return [path]
@@ -262,7 +301,7 @@ class ZeusSaludConnector(BaseConnector):
                     if len(candidates) >= file_limit:
                         return candidates
         if not candidates:
-            raise ReadError("no supported .json or .xml export files found")
+            raise ReadError("no supported .json or .xml export files found", details={"path": path, "supported_extensions": sorted(self.SUPPORTED_EXTENSIONS)})
         return candidates
 
     def _is_supported_file(self, path: str) -> bool:
@@ -272,19 +311,54 @@ class ZeusSaludConnector(BaseConnector):
         if not self._is_supported_file(path):
             raise ConfigError(f"unsupported file extension for {path}; expected one of {sorted(self.SUPPORTED_EXTENSIONS)}")
 
+    def _build_preflight(self, path: str, recursive: bool, file_limit: int, allow_missing: bool = False) -> Dict[str, Any]:
+        preflight = {
+            "path": path,
+            "recursive": recursive,
+            "file_limit": file_limit,
+            "exists": os.path.exists(path),
+            "supported_extensions": sorted(self.SUPPORTED_EXTENSIONS),
+        }
+        if not preflight["exists"]:
+            if allow_missing:
+                return preflight
+            raise ConfigError(f"export_path does not exist: {path}")
+        preflight["is_file"] = os.path.isfile(path)
+        if preflight["is_file"]:
+            self._validate_supported_file(path)
+            preflight["candidate_files"] = 1
+            preflight["sample_files"] = [path]
+            return preflight
+        try:
+            files = self._collect_candidate_files(path, recursive, file_limit)
+        except ReadError:
+            if not allow_missing:
+                raise
+            files = []
+        preflight["candidate_files"] = len(files)
+        preflight["sample_files"] = files[: min(5, len(files))]
+        return preflight
+
+    def _current_preflight(self) -> Dict[str, Any]:
+        if isinstance(self.client, dict) and isinstance(self.client.get("preflight"), dict):
+            return dict(self.client["preflight"])
+        if self.config:
+            return self._build_preflight(self.config["export_path"], self.config["recursive"], self.config["file_limit"])
+        return {}
+
     def _parse_export_file(self, path: str, include_raw: bool = False) -> Dict[str, Any]:
         ext = os.path.splitext(path)[1].lower()
         if ext == ".json":
             return self._parse_json_export(path, include_raw=include_raw)
         if ext == ".xml":
             return self._parse_xml_export(path, include_raw=include_raw)
-        raise ReadError(f"unsupported file extension: {ext}")
+        raise ReadError(f"unsupported file extension: {ext}", details={"path": path, "extension": ext})
 
     def _parse_json_export(self, path: str, include_raw: bool = False) -> Dict[str, Any]:
         with open(path, "r", encoding="utf-8") as handle:
             payload = json.load(handle)
         if not isinstance(payload, dict):
-            raise ReadError(f"JSON export must be an object: {path}")
+            raise ReadError(f"JSON export must be an object: {path}", details={"path": path})
 
         transaction = self._first_mapping(payload, ["transaccion", "transaction", "factura", "invoice"])
         users = self._as_list(self._first_value(payload, ["usuarios", "users", "pacientes", "patients"]))
@@ -342,6 +416,45 @@ class ZeusSaludConnector(BaseConnector):
         if include_raw:
             result["raw"] = self._xml_element_to_dict(root)
         return result
+
+    def _matches_filters(self, parsed: Dict[str, Any], query: Dict[str, Any]) -> bool:
+        if query.get("format") and parsed.get("format") != query["format"]:
+            return False
+        if query.get("document_kind") and str(parsed.get("document_kind") or "") != str(query["document_kind"]):
+            return False
+        if query.get("invoice_number") and str(parsed.get("invoice_number") or "") != str(query["invoice_number"]):
+            return False
+        if query.get("transaction_id") and str(parsed.get("transaction_id") or "") != str(query["transaction_id"]):
+            return False
+        contains_key = query.get("contains_key")
+        if contains_key and contains_key not in {str(item) for item in parsed.get("detected_keys", [])}:
+            return False
+        return True
+
+    def _summarize_record(self, parsed: Dict[str, Any]) -> Dict[str, Any]:
+        return {
+            "file": parsed["file"],
+            "format": parsed["format"],
+            "document_kind": parsed["document_kind"],
+            "invoice_number": parsed["invoice_number"],
+            "transaction_id": parsed["transaction_id"],
+            "users_count": parsed["users_count"],
+            "services_count": parsed["services_count"],
+            "detected_keys": parsed["detected_keys"],
+        }
+
+    def _request_summary(self, query: Dict[str, Any]) -> Dict[str, Any]:
+        summary = {
+            "path": query.get("path"),
+            "mode": query.get("mode"),
+            "recursive": query.get("recursive"),
+            "file_limit": query.get("file_limit"),
+            "include_raw": query.get("include_raw"),
+        }
+        for field in ("format", "document_kind", "invoice_number", "transaction_id", "contains_key"):
+            if query.get(field) not in (None, ""):
+                summary[field] = query.get(field)
+        return summary
 
     def _guess_json_document_kind(self, payload: Dict[str, Any]) -> str:
         keys = {str(key).lower() for key in payload.keys()}
@@ -437,6 +550,45 @@ class ZeusSaludConnector(BaseConnector):
         if text:
             result["#text"] = text
         return result
+
+    def _coerce_bool(self, value: Any, *, field: str) -> bool:
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, str):
+            lowered = value.strip().lower()
+            if lowered in {"1", "true", "yes", "on"}:
+                return True
+            if lowered in {"0", "false", "no", "off"}:
+                return False
+        if isinstance(value, (int, float)):
+            return bool(value)
+        raise ConfigError(f"{field} must be a boolean")
+
+    def _coerce_int(self, value: Any, *, field: str, minimum: Optional[int] = None, maximum: Optional[int] = None) -> int:
+        try:
+            parsed = int(value)
+        except (TypeError, ValueError) as exc:
+            raise ConfigError(f"{field} must be an integer") from exc
+        if minimum is not None and parsed < minimum:
+            raise ConfigError(f"{field} must be >= {minimum}")
+        if maximum is not None and parsed > maximum:
+            raise ConfigError(f"{field} must be <= {maximum}")
+        return parsed
+
+    def _normalize_optional_string(self, value: Any) -> Optional[str]:
+        if value in (None, ""):
+            return None
+        text = str(value).strip()
+        return text or None
+
+    def _normalize_optional_choice(self, value: Any, *, field: str, allowed: set[str]) -> Optional[str]:
+        normalized = self._normalize_optional_string(value)
+        if normalized is None:
+            return None
+        normalized = normalized.lower()
+        if normalized not in allowed:
+            raise ConfigError(f"{field} must be one of: {', '.join(sorted(allowed))}")
+        return normalized
 
     def _error_code(self, exc: Exception) -> str:
         return getattr(exc, "code", "read_error")

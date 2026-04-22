@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 from connectors.scada.osisoft_pi.connector import OsisoftPiConnector
 from core.errors import ConfigError, DiscoverError, ReadError
@@ -45,7 +45,6 @@ class OsiPiAfConnector(OsisoftPiConnector):
             "element": "default_element_path",
             "element_path": "default_element_path",
             "af_element": "default_element_path",
-            "discover_element": "discover_element_path",
             "discover_element": "discover_element_path",
         }
         for source_key, target_key in alias_map.items():
@@ -98,10 +97,22 @@ class OsiPiAfConnector(OsisoftPiConnector):
 
     def test(self) -> dict:
         payload = super().test()
-        if payload.get("status") != "ok" or self.config.get("dry_run"):
+        if payload.get("status") != "ok":
             return payload
 
         metadata = dict(payload.get("data", {}).get("metadata") or {})
+        metadata["scope"] = self._scope_metadata()
+        metadata["af_scope_config"] = {
+            "af_server": self.config.get("af_server"),
+            "af_database": self.config.get("af_database"),
+            "default_element_path": self.config.get("default_element_path"),
+            "allow_pi_point_paths": self.config.get("allow_pi_point_paths", False),
+            "enforce_af_attribute_paths": self.config.get("enforce_af_attribute_paths", True),
+        }
+        payload["data"]["metadata"] = metadata
+        if self.config.get("dry_run"):
+            return payload
+
         records = list(payload.get("data", {}).get("records") or [])
         if not records:
             return payload
@@ -162,6 +173,16 @@ class OsiPiAfConnector(OsisoftPiConnector):
                     "PI Data Archive point-centric usage is not the primary contract of osi_pi_af; use osisoft_pi when broad PI point scope is required.",
                 ],
             }
+        items.append({
+            "type": "af_scope",
+            "source": source,
+            "af_server": self.config.get("af_server"),
+            "af_database": self.config.get("af_database"),
+            "default_element_path": self.config.get("default_element_path"),
+            "discover_element_path": self.config.get("discover_element_path"),
+            "allow_pi_point_paths": self.config.get("allow_pi_point_paths", False),
+            "enforce_af_attribute_paths": self.config.get("enforce_af_attribute_paths", True),
+        })
         if not self.connected or not self.client or self.config.get("dry_run"):
             return items
 
@@ -178,7 +199,7 @@ class OsiPiAfConnector(OsisoftPiConnector):
                     "source": source,
                     "af_server": server_info.get("Name") or af_server,
                     "items": databases[: int(self.config.get("discover_preview_limit", 25))],
-                    "metadata": {"count": len(databases)},
+                    "metadata": {"count": len(databases), "max_count": int(self.config.get("discover_database_max_count", 50))},
                 })
 
             if af_server and af_database:
@@ -190,7 +211,7 @@ class OsiPiAfConnector(OsisoftPiConnector):
                     "af_server": af_server,
                     "af_database": database_info.get("Name") or af_database,
                     "items": elements[: int(self.config.get("discover_preview_limit", 25))],
-                    "metadata": {"count": len(elements), "database_path": database_info.get("Path")},
+                    "metadata": {"count": len(elements), "database_path": database_info.get("Path"), "max_count": int(self.config.get("discover_element_max_count", 50))},
                 })
 
             if discover_element_path:
@@ -205,7 +226,7 @@ class OsiPiAfConnector(OsisoftPiConnector):
                         "web_id": element.get("WebId") or element.get("WebID"),
                     },
                     "items": attributes[: int(self.config.get("discover_preview_limit", 25))],
-                    "metadata": {"count": len(attributes)},
+                    "metadata": {"count": len(attributes), "max_count": int(self.config.get("discover_attribute_max_count", 100))},
                 })
             return items
         except Exception as exc:
@@ -329,3 +350,15 @@ class OsiPiAfConnector(OsisoftPiConnector):
         )
         payload = self._normalize_response(response)
         return self._extract_items(payload)
+
+    def _scope_metadata(self) -> Dict[str, Any]:
+        scope = super()._scope_metadata()
+        scope.update({
+            "integration": "pi_web_api_af",
+            "product": "pi_asset_framework",
+            "af_server": self.config.get("af_server"),
+            "af_database": self.config.get("af_database"),
+            "allow_pi_point_paths": self.config.get("allow_pi_point_paths", False),
+            "enforce_af_attribute_paths": self.config.get("enforce_af_attribute_paths", True),
+        })
+        return scope

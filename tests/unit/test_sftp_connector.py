@@ -232,6 +232,20 @@ class TestSFTPConnector(unittest.TestCase):
         self.assertEqual(payload["status"], "ok")
         self.assertEqual(payload["data"]["records"][0]["content_base64"], "AAECAw==")
 
+    def test_read_binary_file_returns_partial_when_truncated(self):
+        fake_paramiko = FakeParamikoModule()
+        with patch("connectors.integrations.sftp.connector.importlib.import_module", return_value=fake_paramiko):
+            self.connector.connect({
+                "host": "sftp.local",
+                "username": "demo",
+                "password": "secret",
+                "auth_mode": "password",
+            })
+            payload = self.connector.read({"operation": "binary", "path": "/incoming/blob.bin", "max_bytes": 2})
+        self.assertEqual(payload["status"], "partial")
+        self.assertEqual(payload["error"]["code"], "read_truncated")
+        self.assertTrue(payload["data"]["metadata"]["truncated"])
+
     def test_read_directory(self):
         fake_paramiko = FakeParamikoModule()
         with patch("connectors.integrations.sftp.connector.importlib.import_module", return_value=fake_paramiko):
@@ -245,6 +259,20 @@ class TestSFTPConnector(unittest.TestCase):
         self.assertEqual(payload["status"], "ok")
         self.assertEqual(payload["data"]["metadata"]["entry_count"], 2)
         self.assertEqual(payload["data"]["records"][0]["name"], "blob.bin")
+
+    def test_read_directory_returns_partial_when_limit_applies(self):
+        fake_paramiko = FakeParamikoModule()
+        with patch("connectors.integrations.sftp.connector.importlib.import_module", return_value=fake_paramiko):
+            self.connector.connect({
+                "host": "sftp.local",
+                "username": "demo",
+                "password": "secret",
+                "auth_mode": "password",
+            })
+            payload = self.connector.read({"operation": "directory", "path": "/incoming", "limit": 1})
+        self.assertEqual(payload["status"], "partial")
+        self.assertEqual(payload["error"]["code"], "read_truncated")
+        self.assertEqual(payload["data"]["metadata"]["returned_count"], 1)
 
     def test_read_missing_path_maps_read_error(self):
         fake_paramiko = FakeParamikoModule()

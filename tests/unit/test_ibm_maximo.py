@@ -93,7 +93,9 @@ class TestIbmMaximoConnector(unittest.TestCase):
         })
         self.assertEqual(payload["status"], "ok")
         validate_payload(payload)
+        self.assertEqual(payload["data"]["domain"], "maintenance")
         self.assertEqual(payload["data"]["records"][0]["assetnum"], "ASSET-100")
+        self.assertEqual(payload["data"]["metadata"]["record_count"], 1)
         self.assertIn("oslc.select=assetnum%2Cdescription%2Cstatus", payload["data"]["metadata"]["request"]["url"])
 
     @patch("connectors.cmms.ibm_maximo.connector.requests.Session")
@@ -131,7 +133,11 @@ class TestIbmMaximoConnector(unittest.TestCase):
     @patch("connectors.cmms.ibm_maximo.connector.requests.Session")
     def test_test_uses_configured_test_path(self, mock_session_cls):
         fake_session = FakeSession(responses=[
-            FakeResponse(json_data={"member": []}, url="https://maximo.example.com/maximo/oslc/os/mxapiasset?lean=1")
+            FakeResponse(
+                json_data={"member": []},
+                url="https://maximo.example.com/maximo/oslc/os/mxapiasset?lean=1",
+                headers={"Content-Type": "application/json", "x-request-id": "req-123"},
+            )
         ])
         mock_session_cls.return_value = fake_session
         self.assertTrue(self.connector.connect({
@@ -143,13 +149,19 @@ class TestIbmMaximoConnector(unittest.TestCase):
         payload = self.connector.test()
         self.assertEqual(payload["status"], "ok")
         validate_payload(payload)
+        self.assertEqual(payload["data"]["domain"], "maintenance")
         self.assertEqual(payload["data"]["records"][0]["test"], "connected")
+        self.assertEqual(payload["data"]["metadata"]["trace"]["x-request-id"], "req-123")
         self.assertEqual(fake_session.calls[0]["url"], "https://maximo.example.com/maximo/oslc/os/mxapiasset?lean=1")
 
     @patch("connectors.cmms.ibm_maximo.connector.requests.Session")
     def test_discover_reads_discovery_paths_and_object_structures(self, mock_session_cls):
         fake_session = FakeSession(responses=[
-            FakeResponse(json_data={"member": [{"href": "/maximo/oslc/os/mxapiasset"}]}, url="https://maximo.example.com/maximo/oslc/os"),
+            FakeResponse(
+                json_data={"member": [{"href": "/maximo/oslc/os/mxapiasset"}]},
+                url="https://maximo.example.com/maximo/oslc/os",
+                headers={"Content-Type": "application/json", "x-request-id": "disc-1"},
+            ),
             FakeResponse(json_data={"member": [{"assetnum": "A1", "description": "Pump"}]}, url="https://maximo.example.com/maximo/oslc/os/mxapiasset?lean=1&oslc.pageSize=1"),
         ])
         mock_session_cls.return_value = fake_session
@@ -164,8 +176,10 @@ class TestIbmMaximoConnector(unittest.TestCase):
         items = self.connector.discover()
         self.assertEqual(items[0]["type"], "capabilities")
         self.assertEqual(items[1]["type"], "discovery_path")
+        self.assertEqual(items[1]["trace"]["x-request-id"], "disc-1")
         self.assertEqual(items[2]["type"], "object_structure_sample")
         self.assertEqual(items[2]["object_structure"], "mxapiasset")
+        self.assertEqual(items[2]["entity_hint"], "asset")
 
     @patch("connectors.cmms.ibm_maximo.connector.requests.Session")
     def test_read_maps_429_to_rate_limit(self, mock_session_cls):
@@ -189,6 +203,31 @@ class TestIbmMaximoConnector(unittest.TestCase):
         self.assertEqual(payload["error"]["code"], "rate_limit")
         self.assertEqual(payload["error"]["details"]["retry_after"], "7")
 
+    @patch("connectors.cmms.ibm_maximo.connector.requests.Session")
+    def test_connect_preflight_populates_test_and_discover_metadata(self, mock_session_cls):
+        fake_session = FakeSession(responses=[
+            FakeResponse(
+                json_data={"member": []},
+                url="https://maximo.example.com/maximo/oslc/os/mxapiasset?lean=1",
+                headers={"Content-Type": "application/json", "x-request-id": "pref-1"},
+            ),
+            FakeResponse(json_data={"member": []}, url="https://maximo.example.com/maximo/oslc/os/mxapiasset?lean=1"),
+        ])
+        mock_session_cls.return_value = fake_session
+        self.assertTrue(self.connector.connect({
+            "base_url": "https://maximo.example.com",
+            "auth_mode": "maxauth",
+            "username": "mxuser",
+            "password": "mxpass",
+            "connect_preflight": True,
+            "test_path": "/maximo/oslc/os/mxapiasset?lean=1",
+        }))
+        test_payload = self.connector.test()
+        self.assertEqual(test_payload["status"], "ok")
+        self.assertEqual(test_payload["data"]["metadata"]["preflight"]["trace"]["x-request-id"], "pref-1")
+        discover_items = self.connector.discover()
+        self.assertEqual(discover_items[0]["type"], "capabilities")
+
     def test_unknown_profile_returns_config_error(self):
         self.connector.connect({
             "base_url": "https://maximo.example.com",
@@ -201,6 +240,29 @@ class TestIbmMaximoConnector(unittest.TestCase):
         payload = self.connector.read({"profile": "missing", "dry_run": True})
         self.assertEqual(payload["status"], "error")
         self.assertEqual(payload["error"]["code"], "config_error")
+
+    @patch("connectors.cmms.ibm_maximo.connector.requests.Session")
+    def test_path_read_stays_raw_and_exposes_trace_metadata(self, mock_session_cls):
+        fake_session = FakeSession(responses=[
+            FakeResponse(
+                json_data={"member": [{"href": "/maximo/oslc/os/custom"}]},
+                url="https://maximo.example.com/custom/path?foo=1",
+                headers={"Content-Type": "application/json", "x-correlation-id": "corr-77"},
+            )
+        ])
+        mock_session_cls.return_value = fake_session
+        self.assertTrue(self.connector.connect({
+            "base_url": "https://maximo.example.com",
+            "auth_mode": "maxauth",
+            "username": "mxuser",
+            "password": "mxpass",
+        }))
+        payload = self.connector.read({"mode": "path", "path": "/custom/path", "params": {"foo": 1}})
+        self.assertEqual(payload["status"], "ok")
+        validate_payload(payload)
+        self.assertEqual(payload["data"]["domain"], "raw")
+        self.assertEqual(payload["data"]["metadata"]["trace"]["x-correlation-id"], "corr-77")
+        self.assertEqual(payload["data"]["metadata"]["record_count"], 1)
 
 
 if __name__ == "__main__":

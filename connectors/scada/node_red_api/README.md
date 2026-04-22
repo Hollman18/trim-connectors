@@ -75,6 +75,11 @@ Reason:
 - `auth_login`
 - `request` (generic admin API GET/HTTP request under the configured admin root)
 
+Result normalization adds runtime-friendly fields such as:
+- flow records: `flow_id`, `tab_id`, `flow_kind`, `node_type`, `is_config_node`
+- module records: `module_id`, `module`, `module_enabled`
+- metadata: `api_version`, `rev` and safe request previews
+
 ### Example: settings
 ```json
 {
@@ -118,6 +123,8 @@ Reason:
 1. `GET /auth/login`
 2. `GET /settings`
 
+The live response also includes `admin_root`, `api_version` and a `preflight_summary` suitable for runtime-facing traces.
+
 In `dry_run`, it validates config and returns a safe request preview without making a network call.
 
 ## Discover behavior
@@ -125,11 +132,11 @@ In `dry_run`, it validates config and returns a safe request preview without mak
 - connector scope and limitations
 - auth scheme summary
 - runtime version / `httpNodeRoot`
-- installed node set preview
+- installed node set preview plus module count
 - flow inventory preview and `rev` when using v2 flows response
 
 ## Local maturity
-Locally implemented and unit-tested.
+Implemented-v2 locally and unit-tested.
 
 Still environment-dependent:
 - real Node-RED instance

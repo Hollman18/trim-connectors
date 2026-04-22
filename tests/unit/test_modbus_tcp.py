@@ -71,6 +71,8 @@ class TestModbusTCPConnector(unittest.TestCase):
         self.assertEqual(payload["status"], "ok")
         self.assertEqual(len(payload["data"]["records"]), 3)
         self.assertEqual(payload["data"]["metadata"]["mode"], "dry_run")
+        self.assertEqual(payload["data"]["metadata"]["query_trace"]["mode"], "single")
+        self.assertEqual(payload["data"]["metadata"]["preflight_summary"]["transport"], "tcp")
 
     def test_read_coils_dry_run(self):
         payload = self.c.read({"dry_run": True, "function": "coil", "address": 0, "count": 4, "unit": 1})

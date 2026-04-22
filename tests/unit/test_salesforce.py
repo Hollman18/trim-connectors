@@ -183,6 +183,35 @@ class TestSalesforceConnector(unittest.TestCase):
         self.assertEqual(payload["status"], "ok")
         validate_payload(payload)
         self.assertEqual(payload["data"]["records"][0]["Id"], "001A")
+        self.assertNotIn("attributes", payload["data"]["records"][0])
+        self.assertEqual(payload["data"]["metadata"]["object"], "Account")
+        self.assertEqual(payload["data"]["metadata"]["scope"], "record")
+
+    def test_read_profile_merges_overrides_in_dry_run(self):
+        self.assertTrue(self.connector.connect({
+            "auth_mode": "access_token",
+            "instance_url": "https://trim.my.salesforce.com",
+            "access_token": "secret-token",
+            "dry_run": True,
+            "profiles": {
+                "accounts": {
+                    "mode": "query",
+                    "soql": "SELECT Id, Name FROM Account LIMIT 5",
+                    "max_pages": 2,
+                }
+            },
+        }))
+        payload = self.connector.read({"profile": "accounts", "max_pages": 1, "dry_run": True})
+        self.assertEqual(payload["status"], "ok")
+        self.assertEqual(payload["data"]["metadata"]["profile"], "accounts")
+        self.assertIn("SELECT+Id%2C+Name+FROM+Account+LIMIT+5", payload["data"]["metadata"]["request"]["url"])
+
+    def test_discover_lists_profiles_when_not_connected(self):
+        connector = SalesforceConnector()
+        connector.config = {"profiles": {"accounts": {"mode": "query", "soql": "SELECT Id FROM Account LIMIT 1"}}}
+        items = connector.discover()
+        self.assertEqual(items[0]["type"], "profiles")
+        self.assertEqual(items[0]["available_profiles"], ["accounts"])
 
     @patch("connectors.crm.salesforce.connector.requests.Session")
     def test_test_uses_limits_endpoint(self, mock_session_cls):

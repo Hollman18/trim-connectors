@@ -8,7 +8,7 @@
   "auth_type": "credentials",
   "recommended_library": "requests",
   "license_status": "approved",
-  "compatibility_status": "medium",
+  "compatibility_status": "local_validated_remote_pending",
   "network_requirements": [
     "https/8043 or custom gateway port",
     "http/8088 only if intentionally exposed without TLS",
@@ -31,6 +31,8 @@
     "tag_browse_via_webdev_wrapper",
     "tag_history_via_webdev_wrapper",
     "historian_dataset_json_normalization",
+    "historian_facing_source_metadata",
+    "historian_alias_discovery_notes",
     "retry_backoff",
     "structured_http_error_mapping",
     "sanitized_request_preview"

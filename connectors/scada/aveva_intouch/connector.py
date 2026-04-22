@@ -202,6 +202,13 @@ class AvevaIntouchConnector(BaseConnector):
             if objects_node and hasattr(objects_node, "get_children"):
                 root_children = list(objects_node.get_children() or [])
 
+            endpoints = []
+            if hasattr(self.client, "connect_and_get_server_endpoints"):
+                try:
+                    endpoints = list(self.client.connect_and_get_server_endpoints() or [])
+                except Exception:
+                    logger.debug("AVEVA InTouch endpoint introspection failed", exc_info=True)
+
             return self.ok(
                 source,
                 "raw",
@@ -211,6 +218,7 @@ class AvevaIntouchConnector(BaseConnector):
                     "namespace_count": len(namespaces),
                     "objects_children": len(root_children),
                     "catalog_records": len(self._tag_catalog),
+                    "endpoint_descriptions": len(endpoints),
                 }],
                 {
                     "mode": "live",
@@ -336,8 +344,8 @@ class AvevaIntouchConnector(BaseConnector):
         security_mode = str(config.get("security_mode", "none")).lower()
         if security_mode not in {"none", "sign", "signandencrypt", "sign_and_encrypt"}:
             raise ConfigError("security_mode must be one of: none, sign, signAndEncrypt")
-        if security_mode != "none" and (not config.get("certificate") or not config.get("private_key")):
-            raise ConfigError("certificate and private_key are required when security_mode is enabled")
+        if security_mode != "none" and ((not config.get("certificate") and not config.get("certificate_path")) or (not config.get("private_key") and not config.get("private_key_path"))):
+            raise ConfigError("certificate/private_key material is required when security_mode is enabled")
         catalog_path = config.get("tag_catalog_path") or config.get("dictionary_path")
         if catalog_path:
             if not Path(str(catalog_path)).exists():
@@ -372,9 +380,12 @@ class AvevaIntouchConnector(BaseConnector):
         if security_mode == "none":
             return
         security_policy = str(config.get("security_policy", "Basic256Sha256"))
-        certificate = config.get("certificate")
-        private_key = config.get("private_key")
+        certificate = config.get("certificate") or config.get("certificate_path")
+        private_key = config.get("private_key") or config.get("private_key_path")
         security_string = f"{security_policy},{security_mode},{certificate},{private_key}"
+        server_certificate = config.get("server_certificate_path")
+        if server_certificate:
+            security_string = f"{security_string},{server_certificate}"
         if hasattr(client, "set_security_string"):
             client.set_security_string(security_string)
 

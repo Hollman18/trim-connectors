@@ -94,6 +94,9 @@ Example:
 }
 ```
 
+## Discover / preflight
+`discover()` devuelve preflight/advisory runtime-facing: modo (`offline`/`dry_run`/`live`), resumen de conexión, campos de `query` soportados y límites de lectura. No intenta enumerar un catálogo autoritativo de topics porque MQTT no lo ofrece de forma estándar.
+
 ## Hardening notes
 - Validates transport, protocol, QoS, keepalive, retry windows, MQTT wildcard shape and preview limits.
 - Rejects `username` without `password` to avoid anonymous fallback mistakes.

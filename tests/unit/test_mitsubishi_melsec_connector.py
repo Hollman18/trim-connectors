@@ -148,6 +148,8 @@ class TestMitsubishiMelsecConnector(unittest.TestCase):
         validate_payload(payload)
         self.assertEqual(payload["data"]["records"][0]["datatype"], "uint16")
         self.assertEqual(payload["data"]["records"][0]["quality"], "simulated")
+        self.assertEqual(payload["data"]["metadata"]["session"]["transport"], "mitsubishi_mc_protocol_tcp")
+        self.assertEqual(payload["data"]["metadata"]["addressing"]["address"], "D100")
 
     def test_read_live_uint16(self):
         fake_client = FakeMcClient("3e")
@@ -243,6 +245,7 @@ class TestMitsubishiMelsecConnector(unittest.TestCase):
         self.assertEqual(payload["status"], "ok")
         self.assertEqual(payload["data"]["domain"], "production")
         self.assertEqual(payload["data"]["metadata"]["profile"], "line_1")
+        self.assertEqual(payload["data"]["metadata"]["session"]["frame_type"], "3e")
         self.assertEqual([record["value"] for record in payload["data"]["records"]], [123, 456])
 
     def test_invalid_string_requires_count(self):

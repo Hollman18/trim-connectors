@@ -49,6 +49,7 @@ class MQTTConnector(BaseConnector):
         self._read_timeout_seconds = float(self.timeout_seconds)
         self._connect_timeout_seconds = float(self.timeout_seconds)
         self._last_connect_mode = "live"
+        self._runtime_config: Dict[str, Any] = {}
 
     def _reset_runtime_state(self) -> None:
         import threading
@@ -278,6 +279,47 @@ class MQTTConnector(BaseConnector):
         with socket.create_connection((host, port), timeout=self._connect_timeout_seconds):
             return
 
+    def _connection_summary(self) -> Dict[str, Any]:
+        source = self._last_source or self.source()
+        transport = source.get("transport", self._runtime_config.get("transport", "tcp"))
+        protocol = source.get("protocol", self._runtime_config.get("protocol", "3.1.1"))
+        tls_enabled = bool(source.get("tls", self._runtime_config.get("tls") or source.get("port") == 8883 or self._runtime_config.get("ca_certs")))
+        return {
+            "mode": self._last_connect_mode,
+            "connected": bool(self.connected),
+            "transport": transport,
+            "protocol": protocol,
+            "tls": tls_enabled,
+            "host": source.get("host", "unknown"),
+            "port": source.get("port", self._runtime_config.get("port", 1883)),
+            "client_id": source.get("client_id", self._runtime_config.get("client_id") or None),
+            "username_supplied": bool(self._runtime_config.get("username")),
+            "websocket_path": self._runtime_config.get("websocket_path") if transport == "websockets" else None,
+            "keepalive_seconds": int(self._runtime_config.get("keepalive_seconds", self.DEFAULT_KEEPALIVE_SECONDS)),
+            "connect_timeout_seconds": float(self._connect_timeout_seconds),
+            "read_timeout_seconds": float(self._read_timeout_seconds),
+            "max_retries": int(self._runtime_config.get("max_retries", self.max_retries)),
+        }
+
+    def _supported_read_query_fields(self) -> List[str]:
+        return [
+            "topic",
+            "topics",
+            "qos",
+            "max_messages",
+            "read_timeout_seconds",
+            "include_retained",
+            "topic_regex",
+            "topic_exclude_regex",
+            "payload_contains",
+            "json_required_keys",
+            "json_field_equals",
+            "payload_mode",
+            "parse_json",
+            "payload_preview_bytes",
+            "dry_run",
+        ]
+
     def connect(self, config: dict) -> bool:
         client = None
         try:
@@ -289,6 +331,7 @@ class MQTTConnector(BaseConnector):
             self.timeout_seconds = int(config.get("timeout_seconds", self.timeout_seconds))
             self._read_timeout_seconds = float(config.get("read_timeout_seconds", self.timeout_seconds))
             self._connect_timeout_seconds = float(config.get("connect_timeout_seconds", self.timeout_seconds))
+            self._runtime_config = dict(config)
             self.retry_policy = RetryPolicy(
                 max_retries=int(config.get("max_retries", self.max_retries)),
                 total_time_budget_seconds=max(self._connect_timeout_seconds, 1.0),
@@ -707,18 +750,28 @@ class MQTTConnector(BaseConnector):
         source = self._last_source or self.source()
         try:
             if self.connected:
+                summary = self._connection_summary()
                 return self.ok(
                     source,
                     "raw",
                     [{
                         "test": "connected",
                         "connector": self.connector_id,
-                        "transport": source.get("transport", "tcp"),
-                        "protocol": source.get("protocol", "3.1.1"),
-                        "mode": self._last_connect_mode,
+                        "transport": summary["transport"],
+                        "protocol": summary["protocol"],
+                        "mode": summary["mode"],
+                        "tls": summary["tls"],
+                        "read_model": "bounded_subscribe_collect_unsubscribe",
                         "last_disconnect_reason": self._last_disconnect_reason,
                     }],
-                    {"connected": True, "mode": self._last_connect_mode},
+                    {
+                        "connected": True,
+                        "mode": self._last_connect_mode,
+                        "scope": "connectivity_only",
+                        "preflight": summary,
+                        "supported_query_fields": self._supported_read_query_fields(),
+                        "max_read_messages": self.MAX_READ_MESSAGES,
+                    },
                     time.time() - start,
                 )
             return self.fail(source, "Connection test failed", time.time() - start, code="connect_failed")
@@ -726,12 +779,28 @@ class MQTTConnector(BaseConnector):
             return self.fail(source, str(exc), time.time() - start, code="exception")
 
     def discover(self) -> list:
+        summary = self._connection_summary()
+        mode = "dry_run" if self._last_connect_mode == "dry_run" else ("live" if self.connected else "offline")
         return [
+            {
+                "mode": mode,
+                "scope": "runtime_preflight",
+                "read_model": "bounded_subscribe_collect_unsubscribe",
+                "connection": summary,
+                "supported_query_fields": self._supported_read_query_fields(),
+                "max_read_messages": self.MAX_READ_MESSAGES,
+                "supports_live_catalog": False,
+                "supports_bounded_sampling": True,
+                "notes": [
+                    "Generic MQTT discover is advisory/preflight only; brokers do not expose a universal authoritative topic catalog via standard MQTT.",
+                    "Use read() with explicit topic filters to perform bounded sampling against live topics.",
+                    "Paho stores persistent session state only in memory; process restarts can still lose in-flight QoS 1/2 guarantees.",
+                ],
+            },
             {"hint": "Subscribe from on_connect when building long-lived consumers so subscriptions are restored after reconnect."},
             {"hint": "Prefer QoS 1 for telemetry that must survive transient links; use retained topics carefully for state snapshots."},
             {"hint": "For industrial deployments, enforce broker ACLs per client_id/topic prefix and rotate credentials regularly."},
             {"hint": "Use TLS on 8883 or WSS with broker certificate validation for plant-to-cloud links; only set tls_insecure for temporary diagnostics."},
-            {"hint": "Paho stores persistent session state only in memory; process restarts can still lose in-flight QoS 1/2 guarantees."},
         ]
 
     def disconnect(self) -> None:

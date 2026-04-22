@@ -23,6 +23,7 @@ class TestProfibusGatewayConnector(unittest.TestCase):
             "gateway_protocol": "modbus_tcp",
             "port": 502,
             "unit": 2,
+            "station_address": 12,
             "dry_run": True,
         })
         self.assertTrue(ok)
@@ -31,12 +32,14 @@ class TestProfibusGatewayConnector(unittest.TestCase):
         payload = self.connector.test()
         self.assertEqual(payload["status"], "ok")
         self.assertEqual(payload["data"]["metadata"]["gateway_protocol"], "modbus_tcp")
+        self.assertEqual(payload["data"]["metadata"]["topology"]["station_address"], 12)
         validate_payload(payload)
 
     def test_read_opcua_profile_inherits_indirect_metadata(self):
         self.assertTrue(self.connector.connect({
             "host": "10.0.0.15",
             "dry_run": True,
+            "profibus_network": "pb-line-1",
             "profiles": {
                 "line_1": {
                     "domain": "telemetry",
@@ -51,6 +54,9 @@ class TestProfibusGatewayConnector(unittest.TestCase):
         self.assertEqual(payload["data"]["metadata"]["profibus_access"], "indirect")
         self.assertEqual(payload["data"]["metadata"]["gateway_protocol"], "opcua")
         self.assertFalse(payload["data"]["metadata"]["native_profibus"])
+        self.assertEqual(payload["data"]["metadata"]["record_count"], 2)
+        self.assertEqual(payload["data"]["metadata"]["topology"]["profibus_network"], "pb-line-1")
+        self.assertEqual(payload["data"]["metadata"]["query_trace"]["profile"], "line_1")
         validate_payload(payload)
 
     def test_read_modbus_query_delegates(self):
@@ -64,9 +70,10 @@ class TestProfibusGatewayConnector(unittest.TestCase):
         self.assertEqual(payload["status"], "ok")
         self.assertEqual(len(payload["data"]["records"]), 2)
         self.assertEqual(payload["data"]["metadata"]["gateway_protocol"], "modbus_tcp")
+        self.assertEqual(payload["data"]["metadata"]["query_trace"]["function"], "holding")
         validate_payload(payload)
 
-    def test_discover_includes_profile_summary(self):
+    def test_discover_includes_profile_summary_and_preflight(self):
         self.assertTrue(self.connector.connect({
             "host": "10.0.0.15",
             "dry_run": True,
@@ -83,6 +90,7 @@ class TestProfibusGatewayConnector(unittest.TestCase):
         self.assertEqual(len(profile_items), 1)
         self.assertEqual(profile_items[0]["profiles"][0]["name"], "line_1")
         self.assertFalse(profile_items[0]["native_profibus"])
+        self.assertTrue(any(item.get("type") == "preflight" for item in items))
 
     def test_unknown_profile_returns_config_error(self):
         self.assertTrue(self.connector.connect({"host": "10.0.0.15", "dry_run": True}))
@@ -92,6 +100,11 @@ class TestProfibusGatewayConnector(unittest.TestCase):
 
     def test_invalid_protocol_rejected(self):
         ok = self.connector.connect({"host": "10.0.0.15", "gateway_protocol": "rest", "dry_run": True})
+        self.assertFalse(ok)
+        self.assertFalse(self.connector.connected)
+
+    def test_invalid_mapping_mode_rejected(self):
+        ok = self.connector.connect({"host": "10.0.0.15", "gateway_protocol": "opcua", "mapping_mode": "modbus_registers", "dry_run": True})
         self.assertFalse(ok)
         self.assertFalse(self.connector.connected)
 

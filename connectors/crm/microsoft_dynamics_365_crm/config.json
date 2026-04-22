@@ -14,11 +14,20 @@
   "verify_tls": true,
   "include_formatted_values": false,
   "include_annotations": "",
+  "connect_preflight": false,
   "discover_entities": [
     "account",
     "contact"
   ],
   "label_languages": [
     "1033"
-  ]
+  ],
+  "profiles": {
+    "active_accounts": {
+      "entity": "accounts",
+      "select": ["name", "accountnumber", "statecode"],
+      "filter": "statecode eq 0",
+      "top": 100
+    }
+  }
 }

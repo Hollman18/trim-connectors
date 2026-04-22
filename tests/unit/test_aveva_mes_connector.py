@@ -36,6 +36,7 @@ class TestAvevaMesConnector(unittest.TestCase):
             "service_root": "MES",
             "auth_mode": "bearer",
             "access_token": "token-abc",
+            "preflight_on_connect": False,
         })
         self.assertTrue(ok)
         self.assertTrue(self.connector.connected)
@@ -48,6 +49,7 @@ class TestAvevaMesConnector(unittest.TestCase):
             "auth_mode": "pat",
             "username": "demo",
             "pat_token": "pat-abc",
+            "preflight_on_connect": False,
         })
         self.assertTrue(ok)
         self.assertEqual(self.connector.client["auth"]["mode"], "pat")
@@ -59,6 +61,7 @@ class TestAvevaMesConnector(unittest.TestCase):
             "auth_mode": "api_key_header",
             "api_key": "super-secret",
             "api_key_header": "X-API-Key",
+            "preflight_on_connect": False,
         })
         self.assertTrue(ok)
         payload = self.connector.read({
@@ -81,6 +84,7 @@ class TestAvevaMesConnector(unittest.TestCase):
             "access_token": "token-abc",
             "service_root": "MES",
             "max_pages": 3,
+            "preflight_on_connect": False,
         })
         self.assertTrue(ok)
         responses = [
@@ -123,6 +127,7 @@ class TestAvevaMesConnector(unittest.TestCase):
             "auth_mode": "bearer",
             "access_token": "token-abc",
             "service_root": "MES",
+            "preflight_on_connect": False,
         })
         self.assertTrue(ok)
         self.connector.client["session"].request = lambda *args, **kwargs: FakeResponse(json_data={"value": [{"name": "Orders"}, {"name": "Materials"}]})
@@ -137,6 +142,7 @@ class TestAvevaMesConnector(unittest.TestCase):
             "auth_mode": "bearer",
             "access_token": "token-abc",
             "discover_roots": ["MES"],
+            "preflight_on_connect": False,
         })
         self.assertTrue(ok)
         responses = [
@@ -146,15 +152,17 @@ class TestAvevaMesConnector(unittest.TestCase):
         self.connector.client["session"].request = lambda *args, **kwargs: responses.pop(0)
         items = self.connector.discover()
         self.assertEqual(items[0]["type"], "capabilities")
-        self.assertEqual(items[1]["type"], "service_document")
-        self.assertEqual(items[2]["type"], "metadata")
-        self.assertIn("Orders", items[2]["entities_preview"])
+        self.assertEqual(items[1]["type"], "configuration")
+        self.assertEqual(items[2]["type"], "service_document")
+        self.assertEqual(items[3]["type"], "metadata")
+        self.assertIn("Orders", items[3]["entities_preview"])
 
     def test_read_maps_429_to_rate_limit(self):
         ok = self.connector.connect({
             "base_url": "https://mes.example.com",
             "auth_mode": "bearer",
             "access_token": "token-abc",
+            "preflight_on_connect": False,
         })
         self.assertTrue(ok)
         self.connector.client["session"].request = lambda *args, **kwargs: FakeResponse(status_code=429, json_data={"error": "slow down"}, headers={"Content-Type": "application/json", "Retry-After": "5"}, reason="Too Many Requests")
@@ -167,6 +175,7 @@ class TestAvevaMesConnector(unittest.TestCase):
         ok = self.connector.connect({
             "base_url": "https://mes.example.com",
             "auth_mode": "none",
+            "preflight_on_connect": False,
         })
         self.assertTrue(ok)
         self.connector.client["session"].request = lambda *args, **kwargs: FakeResponse(json_data={"value": [{"pong": True}]}, url="https://mes.example.com/api/custom/ping")
@@ -177,6 +186,23 @@ class TestAvevaMesConnector(unittest.TestCase):
         })
         self.assertEqual(payload["status"], "ok")
         self.assertEqual(payload["data"]["records"][0]["pong"], True)
+
+    def test_read_metadata_includes_traceable_request_metadata(self):
+        ok = self.connector.connect({
+            "base_url": "https://mes.example.com",
+            "auth_mode": "none",
+            "service_root": "MES",
+            "preflight_on_connect": False,
+        })
+        self.assertTrue(ok)
+        self.connector.client["session"].request = lambda *args, **kwargs: FakeResponse(json_data={"value": [{"Id": "ORD-1"}]}, url="https://mes.example.com/api/odata/MES/Orders?$top=1")
+        payload = self.connector.read({"operation": "entity_set", "entity_set": "Orders", "limit": 1})
+        self.assertEqual(payload["status"], "ok")
+        metadata = payload["data"]["metadata"]
+        self.assertEqual(metadata["operation"], "entity_set")
+        self.assertEqual(metadata["root"], "MES")
+        self.assertEqual(metadata["entity_set"], "Orders")
+        self.assertEqual(metadata["resource_path"], "/api/odata/MES/Orders")
 
 
 if __name__ == "__main__":

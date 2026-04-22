@@ -123,6 +123,8 @@ spBv1.0/site-a/DDATA/edge-01/device-01
 - no inventa catálogo completo del broker
 
 ## Result enrichment
+Además de los campos Sparkplug por record, `test()` y `discover()` exponen preflight útil (`discovery_message_types`, `state_topic_prefix`, `protobuf_decode_mode`, límites de muestreo) y el dry-run reporta `requested_max_messages` / `received_messages` para quedar alineado con el conector MQTT base.
+
 Cada record puede incluir:
 - `sparkplug.namespace`
 - `sparkplug.group_id`

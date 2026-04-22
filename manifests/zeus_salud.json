@@ -17,11 +17,14 @@
     "read",
     "discover",
     "dry_run",
+    "preflight",
     "json_exports",
     "xml_exports",
     "directory_mode",
     "summary_mode",
     "full_mode",
+    "read_filters",
+    "result_metadata",
     "read_only"
   ],
   "domains": [

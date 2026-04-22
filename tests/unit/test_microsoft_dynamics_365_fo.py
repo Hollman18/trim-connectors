@@ -193,6 +193,49 @@ class TestMicrosoftDynamics365FoConnector(unittest.TestCase):
         self.assertEqual(payload["error"]["code"], "rate_limit")
         self.assertEqual(payload["error"]["details"]["retry_after"], "9")
 
+    @patch("connectors.erp.microsoft_dynamics_365_fo.connector.requests.Session")
+    def test_connect_preflight_hits_service_root(self, mock_session_cls):
+        fake_session = FakeSession([
+            FakeResponse(json_data={"value": [{"name": "CustomersV3", "kind": "EntitySet"}]})
+        ])
+        mock_session_cls.return_value = fake_session
+        fake_app = FakeMSALApp({"access_token": "token-abc", "token_type": "Bearer"})
+        fake_msal = types.SimpleNamespace(
+            ConfidentialClientApplication=lambda client_id, authority, client_credential: fake_app
+        )
+        with patch("importlib.import_module", return_value=fake_msal):
+            self.assertTrue(self.connector.connect(self._config(connect_preflight=True)))
+        self.assertEqual(fake_session.calls[0]["url"], "https://contoso.operations.dynamics.com/data")
+
+    @patch("connectors.erp.microsoft_dynamics_365_fo.connector.requests.Session")
+    def test_read_supports_profiles(self, mock_session_cls):
+        fake_session = FakeSession([
+            FakeResponse(json_data={"value": [{"CustomerAccount": "US-001", "dataAreaId": "usmf"}]})
+        ])
+        mock_session_cls.return_value = fake_session
+        fake_app = FakeMSALApp({"access_token": "token-abc", "token_type": "Bearer"})
+        fake_msal = types.SimpleNamespace(
+            ConfidentialClientApplication=lambda client_id, authority, client_credential: fake_app
+        )
+        with patch("importlib.import_module", return_value=fake_msal):
+            self.assertTrue(self.connector.connect(self._config(profiles={"customers_usmf": {"entity": "CustomersV3", "company": "usmf", "top": 1}})))
+
+        payload = self.connector.read({"profile": "customers_usmf"})
+        self.assertEqual(payload["status"], "ok")
+        self.assertEqual(payload["data"]["metadata"]["profile"], "customers_usmf")
+        self.assertEqual(payload["data"]["metadata"]["company"], "usmf")
+
+    def test_test_returns_last_connect_error(self):
+        self.connector._last_connect_error = {"code": "auth_error", "message": "bad token", "details": {"status_code": 401}}
+        payload = self.connector.test()
+        self.assertEqual(payload["status"], "error")
+        self.assertEqual(payload["error"]["code"], "auth_error")
+
+    def test_discover_returns_profiles_when_not_connected(self):
+        self.connector.config = {"profiles": {"customers_usmf": {"entity": "CustomersV3"}}}
+        items = self.connector.discover()
+        self.assertEqual(items[0]["type"], "profiles")
+
 
 if __name__ == "__main__":
     unittest.main()

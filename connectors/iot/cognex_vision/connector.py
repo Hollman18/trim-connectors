@@ -34,6 +34,7 @@ class CognexVisionConnector(BaseConnector):
     VALID_AUTH_MODES = {"auto", "none", "basic", "bearer", "api_key"}
     VALID_DEVICE_FAMILIES = {"generic", "in_sight", "dataman"}
     VALID_OPERATIONS = {"latest_result", "result", "status", "job", "request"}
+    VALID_PROFILE_FIELDS = {"profile", "operation", "method", "path", "params", "headers", "json", "data", "record_path", "dry_run", "domain"}
     REDACTED_HEADER_NAMES = {
         "authorization",
         "proxy-authorization",
@@ -63,6 +64,7 @@ class CognexVisionConnector(BaseConnector):
     def __init__(self) -> None:
         super().__init__()
         self.config: Dict[str, Any] = {}
+        self._preflight_summary: Dict[str, Any] = {}
 
     def connect(self, config: dict) -> bool:
         try:
@@ -95,6 +97,11 @@ class CognexVisionConnector(BaseConnector):
                 "verify_tls": normalized["verify_tls"],
             }
             self.config = normalized
+            self._preflight_summary = {
+                "mode": "dry_run" if normalized.get("dry_run") else "configured",
+                "status": "not_run" if normalized.get("dry_run") else "pending",
+                "preflight_url": normalized["preflight_url"],
+            }
             source = self.source(
                 host=normalized["base_url"],
                 source_type="iot",
@@ -124,6 +131,14 @@ class CognexVisionConnector(BaseConnector):
                     operation="connect_preflight",
                     allowed_statuses={200, 204},
                 )
+                payload = self._normalize_response(response)
+                self._preflight_summary = {
+                    "mode": "live",
+                    "status": "ok",
+                    "preflight_url": normalized["preflight_url"],
+                    "status_code": response.status_code,
+                    "payload_type": type(payload).__name__,
+                }
                 log_event(
                     "info",
                     "cognex_vision.connect.preflight_ok",
@@ -131,6 +146,12 @@ class CognexVisionConnector(BaseConnector):
                     status_code=response.status_code,
                     url=normalized["preflight_url"],
                 )
+            else:
+                self._preflight_summary = {
+                    "mode": "live",
+                    "status": "skipped",
+                    "preflight_url": normalized["preflight_url"],
+                }
             return True
         except Exception as exc:
             log_event(
@@ -143,6 +164,7 @@ class CognexVisionConnector(BaseConnector):
             self.connected = False
             self.client = None
             self.config = {}
+            self._preflight_summary = {}
             return False
 
     def disconnect(self) -> None:
@@ -154,6 +176,7 @@ class CognexVisionConnector(BaseConnector):
                 except Exception:
                     pass
         self.config = {}
+        self._preflight_summary = {}
         super().disconnect()
 
     def read(self, query: dict) -> dict:
@@ -176,6 +199,9 @@ class CognexVisionConnector(BaseConnector):
                         "mode": "dry_run",
                         "device_family": self.config.get("device_family"),
                         "request": self._public_request_spec(request_spec),
+                        "query_trace": self._query_trace(effective, request_spec),
+                        "preflight_summary": dict(self._preflight_summary or {}),
+                        **({"profile": effective["profile"]} if effective.get("profile") else {}),
                     },
                     time.time() - start,
                 )
@@ -200,7 +226,12 @@ class CognexVisionConnector(BaseConnector):
                 "content_type": response.headers.get("Content-Type", ""),
                 "request": self._public_request_spec(request_spec),
                 "record_count": len(records),
+                "selected_record_path": request_spec.get("record_path"),
+                "query_trace": self._query_trace(effective, request_spec),
+                "preflight_summary": dict(self._preflight_summary or {}),
             }
+            if effective.get("profile"):
+                metadata["profile"] = effective["profile"]
             if isinstance(payload, dict):
                 metadata.update(self._collect_metadata(payload, exclude_paths={"results", "result", "records", "items", "jobs", "status", "data"}))
             return self.ok(source, str(effective.get("domain", "raw")), records, metadata, time.time() - start)
@@ -234,6 +265,7 @@ class CognexVisionConnector(BaseConnector):
                         "mode": "dry_run",
                         "transport": "http",
                         "configured_paths": self._configured_paths_summary(),
+                        "preflight_summary": dict(self._preflight_summary or {}),
                     },
                     time.time() - start,
                 )
@@ -254,6 +286,12 @@ class CognexVisionConnector(BaseConnector):
                     "auth_mode": self.config.get("auth_mode"),
                     "configured_paths": self._configured_paths_summary(),
                     "payload_type": type(payload).__name__,
+                    "preflight_summary": {
+                        "mode": "live",
+                        "status": "ok",
+                        "preflight_url": self.client["preflight_url"],
+                        "status_code": response.status_code,
+                    },
                 },
                 time.time() - start,
             )
@@ -300,6 +338,8 @@ class CognexVisionConnector(BaseConnector):
         try:
             self._ensure_connected()
             preview_limit = int(self.config.get("discover_preview_limit", 10))
+            success_count = 0
+            error_count = 0
             for kind, url in self._discover_targets():
                 try:
                     response = self._request_once("GET", url, operation=f"discover_{kind}", allowed_statuses={200, 204})
@@ -311,6 +351,7 @@ class CognexVisionConnector(BaseConnector):
                         "status_code": response.status_code,
                         "preview": self._preview_payload(payload, limit=preview_limit),
                     })
+                    success_count += 1
                 except Exception as exc:
                     items.append({
                         "type": kind,
@@ -318,6 +359,15 @@ class CognexVisionConnector(BaseConnector):
                         "url": url,
                         "error": self._error_payload(exc),
                     })
+                    error_count += 1
+            items.append({
+                "type": "discover_summary",
+                "source": source,
+                "success_count": success_count,
+                "error_count": error_count,
+                "configured_target_count": success_count + error_count,
+                "preflight_summary": dict(self._preflight_summary or {}),
+            })
             return items
         except Exception as exc:
             raise DiscoverError(str(exc)) from exc
@@ -400,6 +450,7 @@ class CognexVisionConnector(BaseConnector):
             "jobs_path": jobs_path,
             "discover_paths": discover_paths,
             "discover_preview_limit": self._coerce_int(resolved.get("discover_preview_limit", 10), "discover_preview_limit", minimum=1),
+            "allow_absolute_urls": self._coerce_bool(resolved.get("allow_absolute_urls", False), "allow_absolute_urls"),
             "default_result_record_path": resolved.get("default_result_record_path") or "results",
             "default_job_record_path": resolved.get("default_job_record_path") or "jobs",
             "default_status_record_path": resolved.get("default_status_record_path") or "status",
@@ -428,6 +479,7 @@ class CognexVisionConnector(BaseConnector):
             elif operation == "status":
                 record_path = self.config.get("default_status_record_path") or "status"
         normalized = dict(effective)
+        normalized["profile"] = effective.get("profile")
         normalized.update({
             "operation": operation,
             "method": method,
@@ -461,6 +513,8 @@ class CognexVisionConnector(BaseConnector):
             if not path:
                 raise ConfigError("path is required when operation=request")
             if str(path).startswith("http://") or str(path).startswith("https://"):
+                if not self.config.get("allow_absolute_urls", False):
+                    raise ConfigError("Absolute URLs require allow_absolute_urls=true")
                 url = str(path)
             else:
                 url = urljoin(self.config["base_url"] + "/", self._normalize_path(path).lstrip("/"))
@@ -608,6 +662,11 @@ class CognexVisionConnector(BaseConnector):
                 record["timestamp"] = record.get("resultTime") or record.get("readTime") or record.get("time")
             if "value" not in record:
                 record["value"] = record.get("result") or record.get("decode") or record.get("readString") or record.get("score")
+            record.setdefault("result_value", record.get("value"))
+            if "quality_score" not in record and record.get("score") is not None:
+                record["quality_score"] = record.get("score")
+            if "result_id" not in record:
+                record["result_id"] = record.get("id") or record.get("resultId")
         elif operation == "status":
             if "status" not in record:
                 record["status"] = record.get("health") or record.get("state") or record.get("text") or record.get("value")
@@ -766,8 +825,24 @@ class CognexVisionConnector(BaseConnector):
         for key, item in value.items():
             if not isinstance(item, dict):
                 raise ConfigError(f"profile {key} must be an object")
+            unknown_fields = sorted(set(item.keys()) - self.VALID_PROFILE_FIELDS)
+            if unknown_fields:
+                raise ConfigError(f"profile {key} contains unsupported fields: {', '.join(unknown_fields)}")
             normalized[str(key)] = dict(item)
         return normalized
+
+    def _query_trace(self, query: Dict[str, Any], request_spec: Dict[str, Any]) -> Dict[str, Any]:
+        return {
+            "operation": query.get("operation"),
+            "profile": query.get("profile"),
+            "domain": query.get("domain", "raw"),
+            "method": request_spec.get("method"),
+            "record_path": request_spec.get("record_path"),
+            "params_present": bool(request_spec.get("params")),
+            "headers_present": bool(request_spec.get("headers")),
+            "body_mode": "json" if request_spec.get("json") is not None else "data" if request_spec.get("data") is not None else None,
+            "url": request_spec.get("url"),
+        }
 
     def _coerce_bool(self, value: Any, field: str) -> bool:
         if isinstance(value, bool):

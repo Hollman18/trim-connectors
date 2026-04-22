@@ -33,9 +33,13 @@
     "xml_response_normalization",
     "request_preview_sanitization",
     "profiles",
+    "profile_trace_metadata",
+    "preflight_trace_metadata",
+    "absolute_url_guardrail",
     "retry_backoff",
     "structured_http_error_mapping",
-    "discover_multi_endpoint_preview"
+    "discover_multi_endpoint_preview",
+    "discover_summary"
   ],
   "domains": [
     "raw",

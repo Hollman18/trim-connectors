@@ -49,7 +49,18 @@ class LIMSRestConnector(RESTAPIConnector):
 
     def read(self, query: dict) -> dict:
         prepared = self._prepare_lims_query(dict(query or {}))
-        return super().read(prepared)
+        payload = super().read(prepared)
+        if payload.get("status") in {"ok", "partial"} and isinstance(payload.get("data"), dict):
+            metadata = payload["data"].setdefault("metadata", {})
+            metadata.setdefault("api_style", self.config.get("api_style", "auto"))
+            metadata.setdefault("logical_entity", prepared.get("logical_entity") or prepared.get("profile"))
+            metadata.setdefault("entity_set", prepared.get("entity_set"))
+            metadata.setdefault("query_trace", self._query_trace(prepared))
+            if prepared.get("profile"):
+                metadata.setdefault("profile", prepared.get("profile"))
+            if isinstance(payload["data"].get("records"), list):
+                metadata.setdefault("record_count", len(payload["data"]["records"]))
+        return payload
 
     def test(self) -> dict:
         if self.connected and self.config.get("dry_run", False):
@@ -65,7 +76,11 @@ class LIMSRestConnector(RESTAPIConnector):
                     "service_document_path": self.config.get("service_document_path"),
                     "metadata_document_path": self.config.get("metadata_document_path"),
                 }],
-                {"mode": "dry_run"},
+                {
+                    "mode": "dry_run",
+                    "profile_count": len((self.client or {}).get("profiles", {})),
+                    "entity_set_count": len(self.config.get("entity_sets", [])),
+                },
                 time.time() - start,
             )
         return super().test()
@@ -113,15 +128,27 @@ class LIMSRestConnector(RESTAPIConnector):
             return items
 
         try:
+            success_count = 0
+            error_count = 0
             if self.config.get("service_document_path"):
                 request_spec = self._build_request_spec({
                     "path": self.config["service_document_path"],
                     "method": "GET",
                     "response_mode": "json",
                 })
-                response = self._request_once(request_spec)
-                payload = self._normalize_response(response, request_spec)
-                items.append(self._summarize_service_document(payload, response))
+                try:
+                    response = self._request_once(request_spec)
+                    payload = self._normalize_response(response, request_spec)
+                    items.append(self._summarize_service_document(payload, response))
+                    success_count += 1
+                except Exception as exc:
+                    items.append({
+                        "type": "service_document_error",
+                        "path": self.config.get("service_document_path"),
+                        "source": source,
+                        "error": self._error_payload(exc),
+                    })
+                    error_count += 1
 
             if self.config.get("metadata_document_path"):
                 request_spec = self._build_request_spec({
@@ -129,15 +156,43 @@ class LIMSRestConnector(RESTAPIConnector):
                     "method": "GET",
                     "response_mode": "text",
                 })
-                response = self._request_once(request_spec)
-                items.append(self._summarize_metadata_document(response))
+                try:
+                    response = self._request_once(request_spec)
+                    items.append(self._summarize_metadata_document(response))
+                    success_count += 1
+                except Exception as exc:
+                    items.append({
+                        "type": "metadata_document_error",
+                        "path": self.config.get("metadata_document_path"),
+                        "source": source,
+                        "error": self._error_payload(exc),
+                    })
+                    error_count += 1
 
             openapi_path = self.config.get("openapi_path")
             if openapi_path and openapi_path not in {self.config.get("service_document_path"), self.config.get("metadata_document_path")}:
                 request_spec = self._build_request_spec({"path": openapi_path, "method": "GET"})
-                response = self._request_once(request_spec)
-                payload = self._normalize_response(response, request_spec)
-                items.extend(self._discovery_items_from_payload(openapi_path, response, payload, source))
+                try:
+                    response = self._request_once(request_spec)
+                    payload = self._normalize_response(response, request_spec)
+                    items.extend(self._discovery_items_from_payload(openapi_path, response, payload, source))
+                    success_count += 1
+                except Exception as exc:
+                    items.append({
+                        "type": "openapi_error",
+                        "path": openapi_path,
+                        "source": source,
+                        "error": self._error_payload(exc),
+                    })
+                    error_count += 1
+            items.append({
+                "type": "discover_summary",
+                "source": source,
+                "success_count": success_count,
+                "error_count": error_count,
+                "profile_count": len(profile_names),
+                "configured_entity_set_count": len(entity_sets),
+            })
             return items
         except Exception as exc:
             raise DiscoverError(str(exc), details=self._error_payload(exc))
@@ -222,6 +277,9 @@ class LIMSRestConnector(RESTAPIConnector):
                 "next_url_path": "@odata.nextLink",
                 "max_pages": prepared.get("max_pages") or (self.config or {}).get("pagination", {}).get("max_pages", 10),
             })
+        if prepared.get("max_pages") not in (None, ""):
+            pagination = prepared.setdefault("pagination", {})
+            pagination["max_pages"] = prepared.get("max_pages")
         return prepared
 
     def _entity_path(self, entity_set: str, *, key: Any = None, key_format: str = "auto") -> str:
@@ -416,4 +474,19 @@ class LIMSRestConnector(RESTAPIConnector):
             "function_count": len(functions),
             "entity_sets_preview": entity_sets[:20],
             "entity_types_preview": entity_types[:20],
+        }
+
+    def _query_trace(self, prepared: Dict[str, Any]) -> Dict[str, Any]:
+        pagination = prepared.get("pagination") if isinstance(prepared.get("pagination"), dict) else {}
+        return {
+            "api_style": (self.config or {}).get("api_style", "auto"),
+            "profile": prepared.get("profile"),
+            "logical_entity": prepared.get("logical_entity"),
+            "entity_set": prepared.get("entity_set"),
+            "path": prepared.get("path") or prepared.get("endpoint"),
+            "method": str(prepared.get("method") or "GET").upper(),
+            "params_present": bool(prepared.get("params")),
+            "odata_options": sorted([k for k in ["select", "filter", "expand", "orderby", "search", "top", "skip", "count", "apply"] if prepared.get(k) not in (None, "")]),
+            "pagination_strategy": pagination.get("strategy"),
+            "max_pages": pagination.get("max_pages"),
         }

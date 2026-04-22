@@ -80,11 +80,27 @@ class TestUnifiedNamespaceConnector(unittest.TestCase):
             "uns/plant1/assembly/line1/cellA/robot7/telemetry/joint1/temperature",
         )
 
+    def test_read_supports_include_descendants_selector(self):
+        self.connector.connect(self._config(dry_run=True))
+        payload = self.connector.read({
+            "site": "plant1",
+            "area": "assembly",
+            "line": "line1",
+            "asset": "robot7",
+            "data_type": "telemetry",
+            "include_descendants": True,
+            "dry_run": True,
+        })
+        self.assertEqual(payload["status"], "ok")
+        self.assertEqual(payload["data"]["metadata"]["topics"][0]["topic"], "uns/plant1/assembly/line1/+/robot7/telemetry/#")
+        self.assertTrue(payload["data"]["metadata"]["include_descendants"])
+
     def test_discover_dry_run_returns_shape_only(self):
-        self.connector.connect(self._config(dry_run=True, discovery_topics=["uns/#"]))
+        self.connector.connect(self._config(dry_run=True, discovery_topics=["uns/#"], include_descendants=True))
         payload = self.connector.discover()
         self.assertEqual(payload[0]["mode"], "dry_run")
         self.assertEqual(payload[0]["discovery_topics"], ["uns/#"])
+        self.assertTrue(payload[0]["include_descendants"])
 
     def test_discover_live_samples_unique_topics(self):
         self.connector.connect(self._config(dry_run=True, discovery_topics=["uns/#"]))
@@ -95,14 +111,24 @@ class TestUnifiedNamespaceConnector(unittest.TestCase):
         self.connector._drain_messages = lambda: None
         self.connector._message_queue.put(FakeMessage(topic="uns/plant1/assembly/line1/cellA/robot7/state", payload=b"1"))
         self.connector._message_queue.put(FakeMessage(topic="uns/plant1/assembly/line1/cellA/robot7/state", payload=b"2"))
-        self.connector._message_queue.put(FakeMessage(topic="uns/plant1/assembly/line1/cellA/robot7/telemetry", payload=b"3", qos=1))
+        self.connector._message_queue.put(FakeMessage(topic="other/plant1/assembly/line1/cellA/robot7/telemetry", payload=b"3", qos=1))
+        self.connector._message_queue.put(FakeMessage(topic="uns/plant1/assembly/line1/cellA/robot7/telemetry", payload=b"4", qos=1))
 
         payload = self.connector.discover()
         self.assertEqual(payload[0]["mode"], "live")
-        self.assertEqual(payload[0]["unique_topics"], 2)
-        self.assertEqual(len(payload[0]["topics"]), 2)
+        self.assertEqual(payload[0]["unique_topics"], 3)
+        self.assertEqual(len(payload[0]["topics"]), 3)
         self.assertEqual(payload[0]["topics"][0]["namespace"]["levels"]["asset"], "robot7")
+        self.assertFalse(payload[0]["topics"][1]["namespace"]["matches_taxonomy"])
         self.assertEqual(self.connector.client.unsubscribe_calls[-1], ["uns/#"])
+
+    def test_test_exposes_runtime_preflight_details(self):
+        self.connector.connect(self._config(dry_run=True, discovery_topics=["uns/#"], include_descendants=True))
+        payload = self.connector.test()
+        self.assertEqual(payload["status"], "ok")
+        self.assertTrue(payload["data"]["records"][0]["include_descendants"])
+        self.assertEqual(payload["data"]["records"][0]["discovery_topics"], ["uns/#"])
+        self.assertEqual(payload["data"]["metadata"]["namespace_mode"], "mqtt_topic_taxonomy")
 
     def test_read_returns_config_error_for_invalid_levels_object(self):
         self.connector.connect(self._config(dry_run=True))

@@ -68,6 +68,7 @@ class SchneiderEcostruxureConnector(OPCUAConnector):
             prepared.setdefault("vendor", "schneider_electric")
             prepared.setdefault("browse_root_node_ids", [self.DEFAULT_BROWSE_ROOT])
             prepared.setdefault("application_name", "trim-connectors-schneider-ecostruxure")
+            prepared.setdefault("preflight_on_connect", True)
 
             connected = super().connect(prepared)
             if not connected:
@@ -78,6 +79,7 @@ class SchneiderEcostruxureConnector(OPCUAConnector):
             self.config["vendor"] = "schneider_electric"
             self.config["site"] = prepared.get("site")
             self.config["asset"] = prepared.get("asset")
+            self.config["preflight_on_connect"] = bool(prepared.get("preflight_on_connect", True))
             self.config["namespace_hints"] = self._coerce_str_list(prepared.get("namespace_hints") or [], field="namespace_hints") if prepared.get("namespace_hints") not in (None, "") else []
             self._last_source = self.source(
                 host=self.config.get("endpoint") or self._last_source.get("host"),
@@ -91,6 +93,7 @@ class SchneiderEcostruxureConnector(OPCUAConnector):
                     "security_policy": self.config.get("security_policy"),
                 },
             )
+            self.config["preflight_summary"] = self._runtime_preflight(mode="dry_run" if self.config.get("dry_run") else "live") if self.config.get("dry_run") or self.config.get("preflight_on_connect", True) else {"mode": "live", "executed": False, "reason": "disabled"}
             log_event(
                 "info",
                 "schneider_ecostruxure.connect.profile_selected",
@@ -113,12 +116,23 @@ class SchneiderEcostruxureConnector(OPCUAConnector):
             self.config = {}
             return False
 
+    def read(self, query: dict) -> dict:
+        payload = super().read(query)
+        metadata = payload.get("data", {}).get("metadata") if isinstance(payload.get("data"), dict) else None
+        if isinstance(metadata, dict):
+            metadata.setdefault("coverage", self._coverage_summary())
+            metadata.setdefault("preflight_summary", self.config.get("preflight_summary") or self._runtime_preflight(mode="dry_run" if self.config.get("dry_run") else "live"))
+            metadata.setdefault("namespace_hints", list(self.config.get("namespace_hints") or []))
+            metadata.setdefault("supported_query_fields", ["node_id", "tag", "node_ids", "tags", "profile", "domain", "dry_run"])
+        return payload
+
     def test(self) -> dict:
         start = time.time()
         source = self._last_source or self.source(source_type="scada", vendor="schneider_electric", extra={"protocol": "opcua"})
         try:
             family = self.config.get("family", "generic_opcua")
             if self.config.get("dry_run"):
+                preflight_summary = self.config.get("preflight_summary") or self._runtime_preflight(mode="dry_run")
                 return self.ok(
                     source,
                     "raw",
@@ -133,14 +147,15 @@ class SchneiderEcostruxureConnector(OPCUAConnector):
                         "mode": "dry_run",
                         "protocol": "opcua",
                         "coverage": self._coverage_summary(),
+                        "preflight_summary": preflight_summary,
                     },
                     time.time() - start,
                 )
 
             self._ensure_connected()
-            endpoints = self._safe_get_endpoints()
-            namespaces = self._safe_get_namespaces()
-            objects_children = self._safe_objects_children_count()
+            preflight_summary = self._runtime_preflight(mode="live")
+            self.config["preflight_summary"] = preflight_summary
+            namespaces = preflight_summary.get("namespaces_preview_full") or self._safe_get_namespaces()
             namespace_hints = self.config.get("namespace_hints") or []
             matched_hints = [hint for hint in namespace_hints if any(hint.lower() in ns.lower() for ns in namespaces)]
             return self.ok(
@@ -151,9 +166,9 @@ class SchneiderEcostruxureConnector(OPCUAConnector):
                     "endpoint": self.config.get("endpoint"),
                     "transport": "opc.tcp",
                     "family": family,
-                    "endpoint_count": len(endpoints),
-                    "namespace_count": len(namespaces),
-                    "objects_children": objects_children,
+                    "endpoint_count": preflight_summary.get("endpoint_count", 0),
+                    "namespace_count": preflight_summary.get("namespace_count", 0),
+                    "objects_children": preflight_summary.get("objects_children", 0),
                     "matched_namespace_hints": matched_hints,
                 }],
                 {
@@ -161,8 +176,7 @@ class SchneiderEcostruxureConnector(OPCUAConnector):
                     "coverage": self._coverage_summary(),
                     "security_mode": self.config.get("security_mode"),
                     "security_policy": self.config.get("security_policy"),
-                    "endpoints_preview": endpoints[:5],
-                    "namespaces_preview": namespaces[:10],
+                    "preflight_summary": preflight_summary,
                     "namespace_hints": namespace_hints,
                 },
                 time.time() - start,
@@ -213,6 +227,7 @@ class SchneiderEcostruxureConnector(OPCUAConnector):
                         "root_node_ids": root_node_ids,
                         "browse_max_depth": max_depth,
                         "family": family,
+                        "preflight_summary": self.config.get("preflight_summary") or self._runtime_preflight(mode="dry_run"),
                     },
                 },
             ]
@@ -247,6 +262,7 @@ class SchneiderEcostruxureConnector(OPCUAConnector):
                     "discover_max_nodes": discover_max_nodes,
                     "family": family,
                     "count": len(browsed),
+                    "preflight_summary": self.config.get("preflight_summary") or self._runtime_preflight(mode="live"),
                 },
             })
             return items
@@ -268,6 +284,41 @@ class SchneiderEcostruxureConnector(OPCUAConnector):
             "vendor": "Schneider Electric",
             "product_family": self.config.get("family", "generic_opcua") if self.config else "generic_opcua",
         }
+
+    def _runtime_preflight(self, mode: str) -> Dict[str, Any]:
+        summary = {
+            "mode": mode,
+            "executed": True,
+            "endpoint": self.config.get("endpoint") if self.config else None,
+            "family": self.config.get("family", "generic_opcua") if self.config else "generic_opcua",
+            "namespace_hints": list((self.config or {}).get("namespace_hints") or []),
+            "browse_root_node_ids": list((self.config or {}).get("browse_root_node_ids") or [self.DEFAULT_BROWSE_ROOT]),
+            "browse_max_depth": (self.config or {}).get("browse_max_depth", 2),
+            "discover_max_nodes": (self.config or {}).get("discover_max_nodes", 200),
+        }
+        if mode == "dry_run" or not self.client or isinstance(self.client, dict):
+            summary.update({
+                "endpoint_count": 0,
+                "namespace_count": 0,
+                "objects_children": 0,
+                "namespaces_preview": [],
+                "namespaces_preview_full": [],
+                "endpoints_preview": [],
+            })
+            return summary
+        namespaces = self._safe_get_namespaces()
+        endpoints = self._safe_get_endpoints()
+        matched_hints = [hint for hint in summary["namespace_hints"] if any(hint.lower() in ns.lower() for ns in namespaces)]
+        summary.update({
+            "endpoint_count": len(endpoints),
+            "namespace_count": len(namespaces),
+            "objects_children": self._safe_objects_children_count(),
+            "namespaces_preview": namespaces[:10],
+            "namespaces_preview_full": namespaces,
+            "matched_namespace_hints": matched_hints,
+            "endpoints_preview": endpoints[:5],
+        })
+        return summary
 
     def _supported_today(self, family: str) -> List[str]:
         base = [

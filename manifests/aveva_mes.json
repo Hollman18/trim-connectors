@@ -37,7 +37,10 @@
     "structured_http_error_mapping",
     "env_var_secret_resolution",
     "tls_verification_controls",
-    "metadata_preview_discovery"
+    "metadata_preview_discovery",
+    "connect_preflight",
+    "partial_discovery_errors",
+    "traceable_request_metadata"
   ],
   "domains": [
     "raw",

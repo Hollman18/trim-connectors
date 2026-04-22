@@ -105,6 +105,33 @@ class TestOracleEBSConnector(unittest.TestCase):
         self.assertEqual(payload["data"]["metadata"]["pages_fetched"], 2)
         self.assertEqual(calls[0]["method"], "GET")
 
+    def test_read_rest_auto_parses_xml(self):
+        self.connector.connect({
+            "base_url": "https://ebs.example.com",
+            "auth_mode": "basic",
+            "username": "apps",
+            "password": "secret",
+            "primary_mode": "rest",
+        })
+        xml_response = """<?xml version=\"1.0\" encoding=\"UTF-8\"?>
+<orders>
+  <order>
+    <orderNumber>1001</orderNumber>
+    <status>BOOKED</status>
+  </order>
+</orders>"""
+        self.connector.client["session"].request = lambda *args, **kwargs: FakeResponse(text=xml_response, headers={"Content-Type": "application/xml"})
+        payload = self.connector.read({
+            "mode": "rest",
+            "path": "/webservices/rest/xx/orders.xml",
+            "response_mode": "auto",
+        })
+        self.assertEqual(payload["status"], "ok")
+        validate_payload(payload)
+        self.assertEqual(payload["data"]["metadata"]["xml_root"], "orders")
+        self.assertEqual(payload["data"]["records"][0]["tag"], "order")
+        self.assertEqual(payload["data"]["records"][0]["children"]["orderNumber"]["text"], "1001")
+
     def test_read_soap_builds_envelope_and_parses_xml(self):
         self.connector.connect({
             "base_url": "https://ebs.example.com",

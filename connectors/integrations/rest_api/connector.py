@@ -144,6 +144,9 @@ class RESTAPIConnector(BaseConnector):
             effective_query = self._apply_profile(query)
             if effective_query.get("dry_run", False):
                 request_spec = self._build_request_spec(effective_query, allow_unconnected=True)
+                metadata = {"mode": "dry_run", "request": self._public_request_spec(request_spec)}
+                if effective_query.get("profile"):
+                    metadata["profile"] = effective_query["profile"]
                 return self.ok(
                     source,
                     "raw",
@@ -153,7 +156,7 @@ class RESTAPIConnector(BaseConnector):
                         "url": request_spec["url"],
                         "result": "ok",
                     }],
-                    {"mode": "dry_run", "request": self._public_request_spec(request_spec)},
+                    metadata,
                     time.time() - start,
                 )
             self._ensure_connected()
@@ -431,14 +434,20 @@ class RESTAPIConnector(BaseConnector):
         max_pages = max(1, int(pagination.get("max_pages", 1)))
         records: List[dict] = []
         page_summaries: List[dict] = []
+        visited_urls: List[str] = []
         next_request = dict(request_spec)
         pages_fetched = 0
+        last_payload_metadata: Dict[str, Any] = {}
+        content_type: Optional[str] = None
 
         while next_request and pages_fetched < max_pages:
             response = self._request_once(next_request)
             payload = self._normalize_response(response, next_request)
             pages_fetched += 1
             records.extend(payload["records"])
+            last_payload_metadata = dict(payload.get("metadata") or {})
+            content_type = payload.get("content_type") or content_type
+            visited_urls.append(response.url)
             page_summaries.append(
                 {
                     "page": pages_fetched,
@@ -452,10 +461,16 @@ class RESTAPIConnector(BaseConnector):
         metadata = {
             "method": request_spec["method"],
             "url": request_spec["url"],
+            "request_url": self._append_query(request_spec["url"], request_spec.get("params") or {}),
             "pages_fetched": pages_fetched,
+            "record_count": len(records),
+            "visited_urls": visited_urls,
             "page_summaries": page_summaries,
             "pagination": {k: v for k, v in pagination.items() if k != "cursor_param" or v},
         }
+        metadata.update(last_payload_metadata)
+        if content_type:
+            metadata["content_type"] = content_type
         if page_summaries:
             metadata["status_code"] = page_summaries[-1]["status_code"]
         return records, metadata
@@ -711,6 +726,16 @@ class RESTAPIConnector(BaseConnector):
         if path.startswith(("http://", "https://")):
             return path
         return urljoin(f"{self.client['base_url']}/", path.lstrip("/"))
+
+    def _append_query(self, url: str, params: Dict[str, Any]) -> str:
+        from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
+
+        parsed = urlparse(url)
+        merged = dict(parse_qsl(parsed.query, keep_blank_values=True))
+        for key, value in (params or {}).items():
+            if value is not None:
+                merged[str(key)] = str(value)
+        return urlunparse(parsed._replace(query=urlencode(merged, doseq=True)))
 
     def _validate_profiles(self, profiles: Any) -> Dict[str, Dict[str, Any]]:
         if profiles in (None, ""):

@@ -116,6 +116,25 @@ class TestZebraApiConnector(unittest.TestCase):
         self.assertEqual(payload["status"], "error")
         self.assertEqual(payload["error"]["code"], "config_error")
 
+    def test_read_raw_command_blocks_multiline_by_default(self):
+        self.connector.connect({"host": "10.0.0.50", "dry_run": True})
+        payload = self.connector.read({"operation": "raw_command", "command": '! U1 getvar "apl.name"\n! U1 getvar "ip.addr"'})
+        self.assertEqual(payload["status"], "error")
+        self.assertEqual(payload["error"]["code"], "config_error")
+
+    def test_profiles_are_applied(self):
+        self.connector.connect({
+            "host": "10.0.0.50",
+            "dry_run": True,
+            "profiles": {
+                "printer_identity": {"operation": "getvar", "setting": "device.unique_id"}
+            },
+        })
+        payload = self.connector.read({"profile": "printer_identity", "dry_run": True})
+        self.assertEqual(payload["status"], "ok")
+        self.assertEqual(payload["data"]["metadata"]["profile"], "printer_identity")
+        self.assertEqual(payload["data"]["metadata"]["query_trace"]["setting"], "device.unique_id")
+
     def test_discover_collects_identity_network_status_and_file_dir(self):
         sockets = [
             FakeSocket(responses=[b'"ZT411"\r\n']),

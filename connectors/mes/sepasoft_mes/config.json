@@ -20,6 +20,7 @@
     "api_key_header",
     "verify_tls",
     "preflight_on_connect",
+    "connect_timeout_seconds",
     "gateway_health_path",
     "webdev_resource_path",
     "api_prefix",

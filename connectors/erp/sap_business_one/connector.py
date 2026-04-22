@@ -42,8 +42,14 @@ class SAPBusinessOneConnector(BaseConnector):
         self.config: Dict[str, Any] = {}
         self.auth_mode: str = "service_layer_login"
         self._driver_name: Optional[str] = None
+        self._last_connect_error: Optional[Dict[str, Any]] = None
 
     def connect(self, config: dict) -> bool:
+        self.connected = False
+        self.client = None
+        self.config = {}
+        self._driver_name = None
+        self._last_connect_error = None
         try:
             resolved = self._resolve_nested_env_values(dict(config or {}))
             self.timeout_seconds = self._coerce_int(resolved.get("timeout_seconds", self.timeout_seconds), field="timeout_seconds", minimum=1)
@@ -72,14 +78,19 @@ class SAPBusinessOneConnector(BaseConnector):
             self.config = resolved
             self.client = None
             self._driver_name = None
-            return self._connect_http(resolved)
+            connected = self._connect_http(resolved)
+            if connected and not resolved.get("dry_run", False) and self._coerce_bool(resolved.get("connect_preflight", False), field="connect_preflight"):
+                self._preflight_connection()
+            return connected
         except Exception as exc:
+            error_payload = self._error_payload(exc)
+            self._last_connect_error = error_payload
             log_event(
                 "error",
                 "sap_business_one.connect.failed",
                 connector=self.connector_id,
                 auth_mode=getattr(self, "auth_mode", "unknown"),
-                error=str(exc),
+                error=error_payload,
                 config=self._sanitize_for_log(self._resolve_nested_env_values(dict(config or {}))),
             )
             self.connected = False
@@ -104,6 +115,7 @@ class SAPBusinessOneConnector(BaseConnector):
                     pass
         self.config = {}
         self._driver_name = None
+        self._last_connect_error = None
         super().disconnect()
 
     def read(self, query: dict) -> dict:
@@ -151,6 +163,16 @@ class SAPBusinessOneConnector(BaseConnector):
         start = time.time()
         source = self._last_source or self.source(source_type="erp", vendor="sap")
         try:
+            if not self.connected or not self.client:
+                if self._last_connect_error:
+                    return self.fail(
+                        source,
+                        self._last_connect_error["message"],
+                        time.time() - start,
+                        code=self._last_connect_error["code"],
+                        details=self._last_connect_error["details"],
+                    )
+                return self.fail(source, "Connection test failed", time.time() - start, code="not_connected")
             self._ensure_connected()
             if self._coerce_bool(self.config.get("dry_run", False), field="dry_run"):
                 return self.ok(
@@ -276,6 +298,16 @@ class SAPBusinessOneConnector(BaseConnector):
         )
         self.connected = True
         return True
+
+    def _preflight_connection(self) -> None:
+        healthcheck_query = {
+            "path": self.config.get("healthcheck_path", "$metadata"),
+            "method": self.config.get("healthcheck_method", "GET"),
+            "response_mode": self.config.get("healthcheck_response_mode", "text"),
+        }
+        request_spec = self._build_request_spec(healthcheck_query)
+        response = self._request_once(request_spec)
+        self._normalize_response(response, request_spec)
 
     def _apply_auth(self, session: requests.Session, config: Dict[str, Any]) -> Dict[str, Any]:
         if self.auth_mode == "none":

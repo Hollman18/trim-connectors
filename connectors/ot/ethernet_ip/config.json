@@ -18,17 +18,20 @@
     "supported_fields": [
       "tag",
       "tags",
+      "domain",
       "dry_run"
     ],
     "examples": [
       {
-        "tag": "Program:MainProgram.Counter"
+        "tag": "Program:MainProgram.Counter",
+        "domain": "production"
       },
       {
         "tags": [
           "MyDint",
           "MyTimer.ACC"
-        ]
+        ],
+        "domain": "maintenance"
       }
     ]
   },
@@ -40,6 +43,7 @@
     "pycomm3 upstream is no longer actively developed and officially documents Python support only through 3.10",
     "There is no clearly superior drop-in replacement for the current Logix-focused behaviour; pylogix and cpppo are partial alternatives only",
     "max_read_tags defaults to 32 to avoid oversized or noisy multi-tag reads by accident",
-    "Runtime responses expose stack_risk, library_alternatives and maturity metadata so guarded status remains visible to callers"
+    "Runtime responses expose preflight_summary, stack_risk, library_alternatives and maturity metadata so guarded status remains visible to callers",
+    "Discover is advisory/runtime-facing and reflects the cached uploaded tag catalog when available; it is not a plant-wide EtherNet/IP inventory sweep"
   ]
 }

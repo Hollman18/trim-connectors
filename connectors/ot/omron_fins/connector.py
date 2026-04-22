@@ -178,6 +178,83 @@ class OmronFinsConnector(BaseConnector):
         self.config = {}
         super().disconnect()
 
+    def _profile_summary(self) -> List[Dict[str, Any]]:
+        profiles = self.config.get("profiles", {}) if self.config else {}
+        summary: List[Dict[str, Any]] = []
+        for name in sorted(profiles.keys()):
+            profile = profiles[name]
+            defaults = dict(profile.get("defaults", {}))
+            summary.append({
+                "name": name,
+                "point_count": len(profile.get("points", [])),
+                "domain": profile.get("domain", defaults.get("domain", "raw")),
+                "byte_order": defaults.get("byte_order", self.config.get("byte_order", "big")),
+            })
+        return summary
+
+    def _preflight_summary(self, mode: str) -> Dict[str, Any]:
+        config = self.config or {}
+        return {
+            "mode": mode,
+            "executed": True,
+            "transport": config.get("transport", "udp"),
+            "host": config.get("host"),
+            "port": config.get("port", 9600),
+            "timeout_seconds": config.get("timeout_seconds", self.timeout_seconds),
+            "max_retries": config.get("max_retries", self.max_retries),
+            "byte_order": config.get("byte_order", "big"),
+            "connected": bool(self.connected and self.client and not isinstance(self.client, dict)) if mode == "live" else bool(config.get("dry_run", False)),
+            "destination": {
+                "network": config.get("destination_network"),
+                "node": config.get("destination_node"),
+                "unit": config.get("destination_unit"),
+            },
+            "source": {
+                "network": config.get("source_network"),
+                "node": config.get("source_node"),
+                "unit": config.get("source_unit"),
+            },
+            "profile_count": len(config.get("profiles", {})),
+            "profiles_preview": self._profile_summary()[:5],
+            "limitations": [
+                "Generic FINS does not provide universal symbolic browse.",
+                "Real validation still depends on reachable PLCs, correct node settings and known memory maps.",
+            ],
+        }
+
+    def _single_query_trace(self, point: Dict[str, Any]) -> Dict[str, Any]:
+        return {
+            "mode": "single",
+            "point": {
+                "name": point["name"],
+                "address": point["address"],
+                "area": point["area"],
+                "bank": point["bank"],
+                "word": point["word"],
+                "bit": point.get("bit"),
+                "datatype": point["datatype"],
+                "read_words": point["read_words"],
+            },
+        }
+
+    def _points_query_trace(self, normalized: Dict[str, Any], grouped: List[Dict[str, Any]]) -> Dict[str, Any]:
+        return {
+            "mode": "points",
+            "profile": normalized.get("profile"),
+            "point_names": [point["name"] for point in normalized["points"]],
+            "request_groups": [
+                {
+                    "area": group["area"],
+                    "bank": group["bank"],
+                    "word_start": group["word_start"],
+                    "word_end": group["word_end"] - 1,
+                    "word_count": group["word_count"],
+                    "points": [point["name"] for point in group["points"]],
+                }
+                for group in grouped
+            ],
+        }
+
     def read(self, query: dict) -> dict:
         start = time.time()
         source = self._last_source or self.source(source_type="plc", vendor="omron")
@@ -229,7 +306,9 @@ class OmronFinsConnector(BaseConnector):
                         "mode": "dry_run",
                         "library": "fins",
                         "profiles": sorted(self.config.get("profiles", {}).keys()),
+                        "profile_summaries": self._profile_summary(),
                         "supported_transports": ["udp", "tcp"],
+                        "preflight_summary": self._preflight_summary("dry_run"),
                     },
                     time.time() - start,
                 )
@@ -253,7 +332,9 @@ class OmronFinsConnector(BaseConnector):
                     "mode": "live",
                     "library": "fins",
                     "profiles": sorted(self.config.get("profiles", {}).keys()),
+                    "profile_summaries": self._profile_summary(),
                     "identity": identity,
+                    "preflight_summary": self._preflight_summary("live"),
                 },
                 time.time() - start,
             )
@@ -300,7 +381,12 @@ class OmronFinsConnector(BaseConnector):
             {
                 "type": "profiles",
                 "available_profiles": sorted(self.config.get("profiles", {}).keys()) if self.config else [],
+                "profile_summaries": self._profile_summary(),
                 "note": "Profiles are validated named point lists for known PLC memory maps.",
+            },
+            {
+                "type": "preflight",
+                "summary": self._preflight_summary("dry_run" if self.config.get("dry_run") else "live") if self.config else self._preflight_summary("live"),
             },
             {
                 "type": "limitations",
@@ -571,10 +657,10 @@ class OmronFinsConnector(BaseConnector):
     def _read_single(self, point: Dict[str, Any], source: Dict[str, Any], *, dry_run: bool) -> dict:
         if dry_run:
             record = self._dry_run_record(point)
-            return self.ok(source, point["domain"], [record], {"mode": "dry_run", "address": point["address"], "datatype": point["datatype"], "read_words": point["read_words"]})
+            return self.ok(source, point["domain"], [record], {"mode": "dry_run", "address": point["address"], "datatype": point["datatype"], "read_words": point["read_words"], "record_count": 1, "query_trace": self._single_query_trace(point), "preflight_summary": self._preflight_summary("dry_run")})
         raw_bytes, retry_meta = self._read_point_bytes(point)
         record = self._record_from_point(point, raw_bytes)
-        return self.ok(source, point["domain"], [record], {"mode": "live", "address": point["address"], "datatype": point["datatype"], "read_words": point["read_words"], **retry_meta})
+        return self.ok(source, point["domain"], [record], {"mode": "live", "address": point["address"], "datatype": point["datatype"], "read_words": point["read_words"], "record_count": 1, "query_trace": self._single_query_trace(point), "preflight_summary": self._preflight_summary("live"), **retry_meta})
 
     def _read_points(self, normalized: Dict[str, Any], source: Dict[str, Any], *, dry_run: bool) -> dict:
         records: List[Dict[str, Any]] = []
@@ -601,6 +687,9 @@ class OmronFinsConnector(BaseConnector):
             "grouped_requests": len(grouped),
             "attempts": attempts or 1,
             "retried": retried,
+            "record_count": len(records),
+            "query_trace": self._points_query_trace(normalized, grouped),
+            "preflight_summary": self._preflight_summary("dry_run" if dry_run else "live"),
         }
         if normalized.get("profile"):
             metadata["profile"] = normalized["profile"]

@@ -45,6 +45,8 @@
     "Implementation is intentionally focused on Redis Streams rather than the full Redis command/data-type surface.",
     "Read modes implemented include XREAD, XRANGE, XREVRANGE and XINFO variants relevant to stream metadata, groups and consumers.",
     "Discovery uses SCAN plus TYPE filtering for stream keys and then enriches results with XINFO metadata because Redis provides no native account-wide stream inventory primitive.",
+    "When URL config is used, source metadata is normalized from the parsed URL without leaking embedded credentials.",
+    "Discovery normalizes first/last stream entries to the same runtime-friendly shape used by read results and exposes group_count/consumer_count.",
     "Cluster, Sentinel and write/ack/recovery consumer-group flows remain out of scope in this local maturity stage.",
     "Local implementation is complete modulo real Redis instance, credentials, streams and ACL validation."
   ]

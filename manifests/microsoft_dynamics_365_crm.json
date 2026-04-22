@@ -30,6 +30,8 @@
     "odata_query_options",
     "odata_nextlink_pagination",
     "page_size_preference",
+    "profiles",
+    "connect_preflight",
     "dry_run",
     "structured_http_error_mapping",
     "retry_on_transient_errors",
@@ -43,6 +45,7 @@
   "notes": [
     "Implementation targets Microsoft Dataverse Web API over HTTPS using OAuth2 confidential-client flows against Microsoft Entra ID.",
     "Supports connect/test/read/discover, WhoAmI validation, metadata discovery with EntityDefinitions and Attributes, OData query options and paginated reads.",
+    "Configured profiles now provide reusable runtime read recipes, and optional connect_preflight can validate WhoAmI reachability during connect.",
     "Local implementation is hardened and unit-tested; final validation still depends on a real Dataverse tenant, real app registration, granted scopes and actual entity permissions.",
     "Read operations typically use EntitySetName values such as accounts, while metadata discovery uses LogicalName values such as account."
   ]

@@ -34,7 +34,10 @@
     "partial_results",
     "retry_backoff",
     "reconnect_on_transient_failure",
-    "sanitized_logging"
+    "sanitized_logging",
+    "addressing_trace_metadata",
+    "session_semantics_discovery",
+    "preflight_summary_metadata"
   ],
   "domains": [
     "raw",

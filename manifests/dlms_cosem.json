@@ -34,7 +34,10 @@
     "hls_common_auth",
     "structured_config_validation",
     "retry_backoff",
-    "reconnect_on_transient_failure"
+    "reconnect_on_transient_failure",
+    "addressing_trace_metadata",
+    "session_semantics_discovery",
+    "preflight_summary_metadata"
   ],
   "domains": [
     "raw",

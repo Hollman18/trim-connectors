@@ -491,6 +491,8 @@ class OracleNetsuiteConnector(BaseConnector):
             "url": request_spec["url"],
             "pages_fetched": pages_fetched,
             "page_summaries": page_summaries,
+            "record_count": len(records),
+            "request": self._preview_signed_request_spec(request_spec),
         }
         if page_summaries:
             metadata["status_code"] = page_summaries[-1]["status_code"]

@@ -128,6 +128,8 @@ class TestOracleNetsuiteConnector(unittest.TestCase):
         validate_payload(payload)
         self.assertEqual(len(payload["data"]["records"]), 2)
         self.assertEqual(payload["data"]["metadata"]["pages_fetched"], 2)
+        self.assertEqual(payload["data"]["metadata"]["record_count"], 2)
+        self.assertEqual(payload["data"]["metadata"]["request"]["headers"]["Authorization"], "***")
         self.assertEqual(calls[0]["headers"]["Prefer"], "transient")
 
     def test_read_rest_record_by_id(self):

@@ -50,6 +50,21 @@ class IgnitionConnector(BaseConnector):
         "data.rows",
         "history.rows",
     ]
+    SIMPLE_METADATA_KEYS = {
+        "provider",
+        "gateway",
+        "project",
+        "status",
+        "quality",
+        "continuation_point",
+        "continuationPoint",
+        "hasMore",
+        "available",
+        "queryId",
+        "query_id",
+        "executionTimeMs",
+        "execution_time_ms",
+    }
 
     def __init__(self) -> None:
         super().__init__()
@@ -194,6 +209,8 @@ class IgnitionConnector(BaseConnector):
                 "content_type": response.headers.get("Content-Type", ""),
                 "request": self._public_request_spec(request_spec),
                 "record_count": len(records),
+                "requested_path_count": len(effective.get("paths", [])),
+                "requested_paths_preview": list(effective.get("paths", []))[:10],
             }
             if isinstance(payload, dict):
                 metadata.update(self._collect_metadata(payload, exclude_paths={"results", "records", "rows", "tags", "items", "data"}))
@@ -244,8 +261,23 @@ class IgnitionConnector(BaseConnector):
                 "test": "connected",
                 "gateway_status_code": gateway_response.status_code,
                 "gateway_health_url": self.client["gateway_health_url"],
+                "integration_mode": self.config.get("integration_mode"),
+                "configured_endpoints": {
+                    "read_url": self.client.get("read_url"),
+                    "browse_url": self.client.get("browse_url"),
+                    "history_url": self.client.get("history_url"),
+                    "healthcheck_url": self.client.get("healthcheck_url"),
+                },
             }
-            metadata: Dict[str, Any] = {"integration_mode": self.config.get("integration_mode")}
+            metadata: Dict[str, Any] = {
+                "integration_mode": self.config.get("integration_mode"),
+                "preflight_summary": {
+                    "gateway_status_code": gateway_response.status_code,
+                    "healthcheck_configured": bool(self.client.get("healthcheck_url")),
+                    "browse_configured": bool(self.client.get("browse_url")),
+                    "history_configured": bool(self.client.get("history_url")),
+                },
+            }
 
             health_url = self.client.get("healthcheck_url")
             if health_url:
@@ -288,6 +320,13 @@ class IgnitionConnector(BaseConnector):
                 "read_url": self.config.get("read_url"),
                 "browse_url": self.config.get("browse_url"),
                 "history_url": self.config.get("history_url"),
+                "endpoint_summary": {
+                    "gateway_health": bool(self.config.get("gateway_health_url")),
+                    "healthcheck": bool(self.config.get("healthcheck_url")),
+                    "read": bool(self.config.get("read_url")),
+                    "browse": bool(self.config.get("browse_url")),
+                    "history": bool(self.config.get("history_url")),
+                },
                 "notes": [
                     "Ignition does not expose a universal remote tag REST API out of the box.",
                     "External reads/browse/history usually require a Web Dev project or another custom HTTP endpoint on the gateway.",
@@ -340,6 +379,7 @@ class IgnitionConnector(BaseConnector):
                 "source": source,
                 "browse_url": self.client["browse_url"],
                 "node_count": len(nodes),
+                "root_path": self.config.get("discover_root_path", self.config.get("browse_root_path")),
                 "nodes": nodes[: int(self.config.get("discover_preview_limit", 50))],
             })
             return items
@@ -703,6 +743,8 @@ class IgnitionConnector(BaseConnector):
                 normalized.setdefault("value", qv.get("value"))
                 normalized.setdefault("quality", qv.get("quality"))
                 normalized.setdefault("timestamp", qv.get("timestamp"))
+            if normalized.get("path") and "name" not in normalized:
+                normalized["name"] = str(normalized["path"]).split("/")[-1]
         elif operation == "history":
             if "t_stamp" in normalized and "timestamp" not in normalized:
                 normalized["timestamp"] = normalized.get("t_stamp")
@@ -711,9 +753,24 @@ class IgnitionConnector(BaseConnector):
                     if candidate in normalized and normalized.get(candidate) is not None:
                         normalized["timestamp"] = normalized.get(candidate)
                         break
+            if "path" not in normalized:
+                for candidate in ["fullPath", "tagPath", "tag_path", "tag", "name"]:
+                    if normalized.get(candidate) not in (None, ""):
+                        normalized["path"] = normalized.get(candidate)
+                        break
+            if "path" not in normalized and len(query.get("paths", [])) == 1:
+                normalized["path"] = query["paths"][0]
         elif operation == "request":
             if "fullPath" in normalized and "path" not in normalized:
                 normalized["path"] = str(normalized["fullPath"])
+        if normalized.get("path") and "display_path" not in normalized:
+            normalized["display_path"] = normalized.get("path")
+        if "tagType" in normalized and "node_type" not in normalized:
+            normalized["node_type"] = normalized.get("tagType")
+        if "dataType" in normalized and "value_type" not in normalized:
+            normalized["value_type"] = normalized.get("dataType")
+        if normalized.get("path") and "asset_hint" not in normalized:
+            normalized["asset_hint"] = str(normalized["path"]).strip("[]").split("/")[0]
         return normalized
 
     def _materialize_tabular_payload(self, value: Any) -> Optional[List[Dict[str, Any]]]:
@@ -747,6 +804,8 @@ class IgnitionConnector(BaseConnector):
             if key in exclude_paths:
                 continue
             if isinstance(value, (str, int, float, bool)) or value is None:
+                metadata[key] = value
+            elif isinstance(value, dict) and key in self.SIMPLE_METADATA_KEYS:
                 metadata[key] = value
         return metadata
 

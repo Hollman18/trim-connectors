@@ -24,6 +24,7 @@
     "timeout_seconds": 15,
     "session_timeout_seconds": 60,
     "dry_run": false,
+    "preflight_on_connect": true,
     "security_mode": "None",
     "security_policy": "None",
     "certificate_path": "/path/to/client-cert.der",
@@ -60,6 +61,7 @@
     "This connector targets FactoryTalk Linx / FactoryTalk Linx Gateway through the exposed OPC UA endpoint, not a proprietary REST API.",
     "Default OPC UA port is commonly 4840 unless the deployment changed it.",
     "If security_mode/security_policy are enabled, client certificate and private key are required.",
+    "Runtime-facing preflight metadata is advisory and helps narrow real validation to endpoint reachability, namespace shape and trust/certificate reality.",
     "Real validation still depends on the live Linx namespace, credentials, certificates, and enabled server features."
   ]
 }

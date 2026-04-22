@@ -1,7 +1,7 @@
 # rest_api
 
 - Category: integrations
-- Status: implemented-v2
+- Status: implemented-v2-hardened
 - Auth: apikey base manifest, but runtime supports none/apikey/bearer/basic/oauth2_client_credentials/custom_header
 - Recommended library: requests
 
@@ -21,6 +21,7 @@ Generic REST connector intended as a serious foundation for real enterprise APIs
 - structured HTTP error mapping with retries for transient conditions
 - JSON, text and binary/non-JSON response normalization
 - optional health check and OpenAPI/discovery endpoint fetch, including OpenAPI endpoint/auth summary when available
+- runtime-facing metadata passthrough such as `request_url`, `record_count`, `visited_urls` and normalized response metadata from paginated reads
 
 ## Minimal config
 ```json

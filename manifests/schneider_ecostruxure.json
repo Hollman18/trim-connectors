@@ -22,6 +22,8 @@
     "read",
     "discover",
     "dry_run",
+    "preflight_on_connect",
+    "runtime_preflight_metadata",
     "anonymous_auth",
     "username_password_auth",
     "opcua_security_modes",
@@ -46,6 +48,6 @@
     "Implemented path: Schneider Electric EcoStruxure consumed through a standard northbound OPC UA endpoint using asyncua.",
     "This is a realistic common-denominator integration for local completion across EcoStruxure variants without inventing unsupported proprietary APIs.",
     "Out of scope for this connector: proprietary family-specific REST/SOAP/SmartConnector/engineering APIs unless they are modeled in a dedicated connector.",
-    "Only real-environment validation remains pending: live endpoint reachability, credentials, certificates, namespaces/node ids, and product/license specifics."
+    "Advisory runtime preflight/test/discover metadata now helps narrow remaining field work to live endpoint reachability, credentials, certificates, namespaces/node ids, and product/license specifics."
   ]
 }

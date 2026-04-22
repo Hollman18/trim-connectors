@@ -156,15 +156,18 @@ class SalesforceConnector(BaseConnector):
             mode = self._resolve_read_mode(effective_query)
             if effective_query.get("dry_run", False):
                 request_spec = self._build_request_spec(effective_query, mode=mode, allow_unconnected=True)
+                metadata = {
+                    "mode": "dry_run",
+                    "operation": mode,
+                    "request": self._preview_request(request_spec),
+                }
+                if effective_query.get("profile"):
+                    metadata["profile"] = effective_query["profile"]
                 return self.ok(
                     source,
                     "raw",
                     self._dry_run_records(effective_query, mode, request_spec),
-                    {
-                        "mode": "dry_run",
-                        "operation": mode,
-                        "request": self._preview_request(request_spec),
-                    },
+                    metadata,
                     time.time() - start,
                 )
 
@@ -519,18 +522,28 @@ class SalesforceConnector(BaseConnector):
         if mode == "query":
             return self._execute_query(request_spec, query)
         payload = self._request_json(request_spec["method"], request_spec["url"], operation=mode, params=request_spec.get("params"))
+        request_url = self._append_query(request_spec["url"], request_spec.get("params") or {})
         if mode == "sobject":
-            records = payload if isinstance(payload, list) else [payload]
+            raw_records = payload if isinstance(payload, list) else [payload]
+            records: List[dict] = []
+            drop_attributes = self._coerce_bool(query.get("drop_attributes", True), field="drop_attributes")
+            for record in raw_records:
+                if isinstance(record, dict) and drop_attributes:
+                    record = {k: v for k, v in record.items() if k != "attributes"}
+                records.append(record if isinstance(record, dict) else {"value": record})
             metadata = {
                 "operation": mode,
-                "request_url": self._append_query(request_spec["url"], request_spec.get("params") or {}),
+                "request_url": request_url,
+                "object": query.get("object") or query.get("sobject"),
+                "record_id": query.get("id") or query.get("record_id"),
                 "record_count": len(records),
+                "scope": "record" if query.get("id") or query.get("record_id") else "collection",
             }
             return records, metadata
         if mode == "describe":
             if isinstance(payload, dict) and isinstance(payload.get("sobjects"), list):
                 records = payload["sobjects"]
-                metadata = {"operation": mode, "scope": "global", "count": len(records)}
+                metadata = {"operation": mode, "scope": "global", "count": len(records), "request_url": request_url}
                 return records, metadata
             fields = payload.get("fields", []) if isinstance(payload, dict) else []
             metadata = {
@@ -538,9 +551,11 @@ class SalesforceConnector(BaseConnector):
                 "scope": "object",
                 "object": query.get("object") or query.get("sobject"),
                 "field_count": len(fields),
+                "request_url": request_url,
             }
             return fields if isinstance(fields, list) else [payload], metadata
-        return ([payload] if isinstance(payload, dict) else payload), {"operation": mode}
+        records = [payload] if isinstance(payload, dict) else payload
+        return records, {"operation": mode, "request_url": request_url, "record_count": len(records)}
 
     def _execute_query(self, request_spec: Dict[str, Any], query: Dict[str, Any]) -> tuple[List[dict], Dict[str, Any]]:
         records: List[dict] = []
